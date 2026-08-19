@@ -1,54 +1,83 @@
 // frontend/src/hooks/useAuth.js
-import { useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
 const TOKEN_KEY = import.meta.env.VITE_AUTH_TOKEN_KEY || 'auth_token';
 const REFRESH_TOKEN_KEY = import.meta.env.VITE_REFRESH_TOKEN_KEY || 'refresh_token';
 
-export const useAuth = () => {
+const AuthContext = createContext(null);
+
+export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
 
-  // Load user on mount
+  // ============================================
+  // LOAD USER ON MOUNT
+  // ============================================
   useEffect(() => {
     const loadUser = async () => {
-      // ✅ Check localStorage directly
-      const storedToken = localStorage.getItem(TOKEN_KEY);
-      const storedUser = localStorage.getItem('user');
-      
-      if (storedToken && storedUser) {
-        try {
-          // Try API first
-          const response = await api.get('/auth/me');
-          setUser(response.data.data);
-          setToken(storedToken);
-          localStorage.setItem('user', JSON.stringify(response.data.data));
-          console.log('👤 User loaded from API:', response.data.data);
-        } catch (err) {
-          console.log('⚠️ API failed, using stored user');
+      // ✅ Check if logging out first
+      const isLoggingOut = sessionStorage.getItem('isLoggingOut') === 'true';
+      if (isLoggingOut) {
+        setLoading(false);
+        sessionStorage.removeItem('isLoggingOut');
+        return;
+      }
+
+      const justLoggedIn = sessionStorage.getItem('justLoggedIn') === 'true';
+      const welcomeShown = sessionStorage.getItem('welcomeShown') === 'true';
+
+      // ✅ If just logged in, set user from sessionStorage immediately
+      if (justLoggedIn) {
+        const storedUser = sessionStorage.getItem('user');
+        if (storedUser) {
           try {
             const parsedUser = JSON.parse(storedUser);
             setUser(parsedUser);
-            setToken(storedToken);
-            console.log('👤 User loaded from localStorage:', parsedUser);
-          } catch (parseErr) {
-            console.error('Failed to parse stored user:', parseErr);
-            localStorage.removeItem(TOKEN_KEY);
-            localStorage.removeItem('user');
-            setToken(null);
-            setUser(null);
+            setLoading(false);
+            return;
+          } catch (e) {
+            console.error('Error parsing user:', e);
           }
         }
+      }
+
+      const storedToken = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+      const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
+
+      if (storedToken && storedUser) {
+        try {
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          setToken(storedToken);
+          
+          // ✅ Try to refresh user data in background
+          try {
+            const response = await api.get('/auth/me');
+            if (response.data?.data) {
+              const freshUser = response.data.data;
+              setUser(freshUser);
+              localStorage.setItem('user', JSON.stringify(freshUser));
+              sessionStorage.setItem('user', JSON.stringify(freshUser));
+            }
+          } catch (bgErr) {
+            // Silent fail - keep stored user
+          }
+        } catch (parseErr) {
+          console.error('Failed to parse stored user:', parseErr);
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem('user');
+          setToken(null);
+          setUser(null);
+        }
       } else if (storedToken) {
-        // Token exists but no user
         try {
           const response = await api.get('/auth/me');
           setUser(response.data.data);
           localStorage.setItem('user', JSON.stringify(response.data.data));
-          console.log('👤 User loaded from API:', response.data.data);
         } catch (err) {
           console.error('Failed to load user:', err);
           localStorage.removeItem(TOKEN_KEY);
@@ -63,20 +92,32 @@ export const useAuth = () => {
   }, []);
 
   // ============================================
+  // FORCED LOGOUT LISTENER
+  // ============================================
+  useEffect(() => {
+    const handleForcedLogout = () => {
+      setUser(null);
+      setToken(null);
+    };
+    window.addEventListener('auth:logout', handleForcedLogout);
+    return () => window.removeEventListener('auth:logout', handleForcedLogout);
+  }, []);
+
+  // ============================================
   // REGISTER
   // ============================================
   const register = async (userData) => {
     try {
       setError(null);
       const response = await api.post('/auth/register', userData);
-      const { token, data } = response.data;
-      
-      localStorage.setItem(TOKEN_KEY, token);
+      const { token: newToken, data } = response.data;
+
+      localStorage.setItem(TOKEN_KEY, newToken);
       localStorage.setItem('user', JSON.stringify(data));
-      setToken(token);
+      setToken(newToken);
       setUser(data);
-      
-      toast.success('Account created successfully! 🎉');
+
+      toast.success('Account created successfully!');
       return { success: true, data };
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message;
@@ -92,33 +133,83 @@ export const useAuth = () => {
   const login = async (email, password) => {
     try {
       setError(null);
+
       const response = await api.post('/auth/login', { email, password });
-      const { token, data } = response.data;
-      
-      localStorage.setItem(TOKEN_KEY, token);
-      localStorage.setItem('user', JSON.stringify(data));
-      setToken(token);
-      setUser(data);
-      
-      toast.success(`Welcome back, ${data.name}! 👋`);
-      return { success: true, data };
+      const responseData = response.data;
+
+      let userData = null;
+      let tokenData = null;
+
+      if (responseData.user && responseData.token) {
+        userData = responseData.user;
+        tokenData = responseData.token;
+      } else if (responseData.data && responseData.data.user) {
+        userData = responseData.data.user;
+        tokenData = responseData.data.token || responseData.data.accessToken;
+      } else if (responseData.token && responseData.data) {
+        userData = responseData.data;
+        tokenData = responseData.token;
+      } else if (responseData.data) {
+        userData = responseData.data;
+        tokenData = responseData.token || responseData.accessToken || responseData.data?.token;
+      } else if (responseData.email || responseData._id || responseData.id) {
+        userData = responseData;
+        tokenData = responseData.token || responseData.accessToken;
+      }
+
+      if (!userData) {
+        const errorMsg = 'Invalid login response - no user data';
+        setError(errorMsg);
+        toast.error(errorMsg);
+        return { success: false, error: errorMsg };
+      }
+
+      if (tokenData) {
+        localStorage.setItem(TOKEN_KEY, tokenData);
+        sessionStorage.setItem(TOKEN_KEY, tokenData);
+        setToken(tokenData);
+      }
+
+      const userString = JSON.stringify(userData);
+      localStorage.setItem('user', userString);
+      sessionStorage.setItem('user', userString);
+
+      setUser(userData);
+
+      // ✅ Set flags for welcome screen
+      sessionStorage.setItem('justLoggedIn', 'true');
+      sessionStorage.removeItem('welcomeShown');
+
+      toast.success(`Welcome back, ${userData.name || 'User'}!`);
+      return { success: true, user: userData, token: tokenData };
     } catch (err) {
-      const errorMsg = err.response?.data?.error || err.message;
+      const errorMsg =
+        err.response?.data?.error || err.response?.data?.message || err.message || 'Login failed';
       setError(errorMsg);
-      toast.error(errorMsg || 'Login failed');
+      toast.error(errorMsg);
       return { success: false, error: errorMsg };
     }
   };
 
   // ============================================
-  // LOGOUT
+  // LOGOUT - FIXED
   // ============================================
   const logout = () => {
+    // ✅ Set flag BEFORE clearing
+    sessionStorage.setItem('isLoggingOut', 'true');
+    
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem('user');
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem('user');
+    sessionStorage.removeItem('justLoggedIn');
+    sessionStorage.removeItem('welcomeShown');
+    sessionStorage.removeItem('redirectPath');
+    
     setToken(null);
     setUser(null);
+    
     toast.success('Logged out successfully');
     return { success: true };
   };
@@ -132,7 +223,7 @@ export const useAuth = () => {
       const response = await api.put('/auth/profile', data);
       setUser(response.data.data);
       localStorage.setItem('user', JSON.stringify(response.data.data));
-      toast.success('Profile updated successfully! ✅');
+      toast.success('Profile updated successfully!');
       return { success: true, data: response.data.data };
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message;
@@ -149,7 +240,7 @@ export const useAuth = () => {
     try {
       setError(null);
       await api.put('/auth/password', { currentPassword, newPassword });
-      toast.success('Password changed successfully! 🔒');
+      toast.success('Password changed successfully!');
       return { success: true };
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message;
@@ -160,10 +251,9 @@ export const useAuth = () => {
   };
 
   // ============================================
-  // ✅ ADD THIS FUNCTION
+  // SET USER DIRECTLY
   // ============================================
   const setUserDirectly = (userData, tokenData) => {
-    console.log('🔧 setUserDirectly called with:', { userData, tokenData });
     if (tokenData) {
       localStorage.setItem(TOKEN_KEY, tokenData);
       setToken(tokenData);
@@ -175,7 +265,7 @@ export const useAuth = () => {
     setLoading(false);
   };
 
-  return {
+  const value = {
     user,
     loading,
     setLoading,
@@ -186,7 +276,17 @@ export const useAuth = () => {
     logout,
     updateProfile,
     changePassword,
-    setUserDirectly, // ✅ Expose this
+    setUserDirectly,
     isAuthenticated: !!user,
   };
+
+  return React.createElement(AuthContext.Provider, { value }, children);
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an <AuthProvider>. Wrap your app root with it (see App.jsx).');
+  }
+  return ctx;
 };

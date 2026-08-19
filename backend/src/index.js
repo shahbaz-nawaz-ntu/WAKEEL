@@ -1,4 +1,4 @@
-// backend/src/index.js - COMPLETE FIXED VERSION
+// backend/src/index.js - COMPLETE FIXED VERSION WITH ASSOCIATES ROUTES
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -30,6 +30,8 @@ import commentRoutes from './routes/commentRoutes.js';
 import proceedingRoutes from './routes/proceedingRoutes.js';
 import partyRoutes from './routes/partyRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import associateRoutes from './routes/associateRoutes.js'; // ✅ ADDED
+import userRoutes from './routes/userRoutes.js'; // ✅ ADD THIS - User settings routes
 
 console.log('📦 Loading environment variables...');
 dotenv.config();
@@ -543,6 +545,8 @@ app.use('/api/comments', commentRoutes);
 app.use('/api/proceedings', proceedingRoutes);
 app.use('/api/parties', partyRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/associates', associateRoutes); // ✅ ADDED
+app.use('/api/user', userRoutes); // ✅ ADD THIS - User settings routes
 
 // ============================================
 // ERROR HANDLER
@@ -581,4 +585,6 @@ server.listen(PORT, () => {
   console.log(`  /api/proceedings - Proceeding routes`);
   console.log(`  /api/parties - Party routes`);
   console.log(`  /api/notifications - Notification routes ✨ NEW`);
+  console.log(`  /api/associates - Associate routes ✨ NEW`);
+  console.log(`  /api/user - User settings routes ✨ NEW`); // ✅ ADDED
 });

@@ -73,9 +73,30 @@ export const ensureAuthenticated = (req, res, next) => {
   });
 };
 
+// ✅ Admin Middleware
+export const isAdmin = (req, res, next) => {
+  console.log('🔐 Checking admin status...');
+  console.log('👤 User email:', req.user?.email);
+  console.log('👤 User role:', req.user?.role);
+  
+  const userRole = req.user?.role || req.user?.userType || '';
+  const adminRoles = ['admin', 'Admin', 'ADMIN'];
+  
+  if (!adminRoles.includes(userRole)) {
+    console.log('⚠️ Access denied. User role:', userRole);
+    return res.status(403).json({
+      success: false,
+      error: 'Access denied. Admin only.',
+    });
+  }
+  console.log('✅ Admin access granted for user:', req.user?.email);
+  next();
+};
+
 // ✅ Default export for backward compatibility
 export default {
   authenticateToken,
   protect,
-  ensureAuthenticated
+  ensureAuthenticated,
+  isAdmin,
 };

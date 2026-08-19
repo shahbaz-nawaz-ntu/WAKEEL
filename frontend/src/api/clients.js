@@ -1,4 +1,4 @@
-// frontend/src/api/clients.js
+// src/api/clients.js
 import { api } from './client';
 
 export const clientAPI = {
@@ -9,7 +9,6 @@ export const clientAPI = {
       const response = await api.get('/clients');
       console.log('📡 Response:', response);
       
-      // Handle different response formats
       if (response && response.success) {
         return {
           success: true,
@@ -112,7 +111,7 @@ export const clientAPI = {
     }
   },
 
-  // ✅ FIXED: Update client - uses PATCH
+  // Update client
   update: async (id, clientData) => {
     try {
       console.log(`📡 PATCH /clients/${id}`, clientData);
@@ -135,14 +134,11 @@ export const clientAPI = {
         };
       }
       
-      // Remove ID fields from the data
       const { _id, id: clientIdField, client_id, ...cleanData } = clientData || {};
       
-      // ✅ Use PATCH
       const response = await api.patch(`/clients/${cleanId}`, cleanData);
       console.log('📡 PATCH response:', response);
       
-      // Handle different response formats
       if (response && response.success) {
         return {
           success: true,

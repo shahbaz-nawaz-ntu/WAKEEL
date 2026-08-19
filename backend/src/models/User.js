@@ -23,8 +23,18 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['admin', 'attorney', 'paralegal', 'client'],
-    default: 'attorney',
+    enum: ['admin', 'associate', 'attorney', 'paralegal', 'client', 'user'],
+    default: 'user',
+  },
+  // Associate specific fields
+  department: {
+    type: String,
+    default: '',
+  },
+  status: {
+    type: String,
+    enum: ['active', 'inactive'],
+    default: 'active',
   },
   avatar: {
     type: String,
@@ -35,6 +45,10 @@ const userSchema = new mongoose.Schema({
     default: '',
   },
   company: {
+    type: String,
+    default: '',
+  },
+  address: {
     type: String,
     default: '',
   },
@@ -65,6 +79,32 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  assignedCases: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Case',
+  }],
+  
+  // ✅ ============================================
+  // ✅ SETTINGS FIELDS - ADD THESE
+  // ✅ ============================================
+  notificationSettings: {
+    emailNotifications: { type: Boolean, default: true },
+    pushNotifications: { type: Boolean, default: true },
+    caseUpdates: { type: Boolean, default: true },
+    hearingReminders: { type: Boolean, default: true },
+    weeklyReports: { type: Boolean, default: false },
+  },
+  themeSettings: {
+    theme: { type: String, enum: ['dark', 'light'], default: 'dark' },
+    fontSize: { type: String, enum: ['small', 'medium', 'large'], default: 'medium' },
+    compactMode: { type: Boolean, default: false },
+  },
+  language: {
+    type: String,
+    enum: ['en', 'ur'],
+    default: 'en',
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,

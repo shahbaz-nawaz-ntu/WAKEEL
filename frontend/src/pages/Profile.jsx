@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   FaUser, FaEnvelope, FaPhone, FaBuilding, FaMapMarkerAlt, 
   FaEdit, FaSave, FaTimes, FaCamera, FaBriefcase, FaCalendarAlt, 
-  FaArrowLeft, FaSpinner
+  FaArrowLeft, FaSpinner, FaUserCircle, FaShieldAlt, FaCheckCircle
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
@@ -20,6 +20,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
     address: '',
     role: '',
   });
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
   // ============================================
   // FETCH USER DATA FROM API
@@ -39,7 +40,8 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
         return;
       }
 
-      const response = await fetch('https://2a95-2400-adc7-2918-d000-8cfe-551d-492d-ed50.ngrok-free.app/api/auth/me', {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${apiUrl}/auth/me`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -48,56 +50,49 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
 
       const data = await response.json();
 
-      if (data.success) {
-        setUser(data.data);
+      if (data.success || data.data) {
+        const userData = data.data || data;
+        setUser(userData);
         setFormData({
-          name: data.data.name || '',
-          email: data.data.email || '',
-          phone: data.data.phone || '',
-          company: data.data.company || '',
-          address: data.data.address || '',
-          role: data.data.role || '',
+          name: userData.name || '',
+          email: userData.email || '',
+          phone: userData.phone || '',
+          company: userData.company || '',
+          address: userData.address || '',
+          role: userData.role || '',
         });
-        localStorage.setItem('user', JSON.stringify(data.data));
+        localStorage.setItem('user', JSON.stringify(userData));
         if (onUserUpdate) {
-          onUserUpdate(data.data);
+          onUserUpdate(userData);
         }
         window.dispatchEvent(new CustomEvent('userUpdated', { 
-          detail: data.data 
+          detail: userData 
         }));
       } else {
         toast.error('Failed to load profile data');
-        const localUser = localStorage.getItem('user');
-        if (localUser) {
-          const parsedUser = JSON.parse(localUser);
-          setUser(parsedUser);
-          setFormData({
-            name: parsedUser.name || '',
-            email: parsedUser.email || '',
-            phone: parsedUser.phone || '',
-            company: parsedUser.company || '',
-            address: parsedUser.address || '',
-            role: parsedUser.role || '',
-          });
-        }
+        loadFromLocalStorage();
       }
     } catch (error) {
       console.error('Error fetching user data:', error);
-      const localUser = localStorage.getItem('user');
-      if (localUser) {
-        const parsedUser = JSON.parse(localUser);
-        setUser(parsedUser);
-        setFormData({
-          name: parsedUser.name || '',
-          email: parsedUser.email || '',
-          phone: parsedUser.phone || '',
-          company: parsedUser.company || '',
-          address: parsedUser.address || '',
-          role: parsedUser.role || '',
-        });
-      }
+      loadFromLocalStorage();
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadFromLocalStorage = () => {
+    const localUser = localStorage.getItem('user');
+    if (localUser) {
+      const parsedUser = JSON.parse(localUser);
+      setUser(parsedUser);
+      setFormData({
+        name: parsedUser.name || '',
+        email: parsedUser.email || '',
+        phone: parsedUser.phone || '',
+        company: parsedUser.company || '',
+        address: parsedUser.address || '',
+        role: parsedUser.role || '',
+      });
     }
   };
 
@@ -139,15 +134,16 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
 
       const updateData = {
         name: formData.name,
-        phone: formData.phone,
-        company: formData.company,
-        address: formData.address,
-        role: formData.role,
+        phone: formData.phone || '',
+        company: formData.company || '',
+        address: formData.address || '',
+        role: formData.role || '',
       };
 
       console.log('📤 Updating profile with:', updateData);
 
-      const response = await fetch('https://2a95-2400-adc7-2918-d000-8cfe-551d-492d-ed50.ngrok-free.app/api/auth/profile', {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${apiUrl}/auth/profile`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -160,15 +156,16 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
 
       console.log('📥 Server response:', data);
 
-      if (data.success) {
+      if (data.success || data.data) {
+        const updatedData = data.data || data;
         const updatedUser = {
           ...user,
-          name: data.data.name || formData.name,
-          phone: data.data.phone || formData.phone,
-          company: data.data.company || formData.company,
-          address: data.data.address || formData.address,
-          role: data.data.role || formData.role,
-          email: user.email,
+          name: updatedData.name || formData.name,
+          phone: updatedData.phone || formData.phone,
+          company: updatedData.company || formData.company,
+          address: updatedData.address || formData.address,
+          role: updatedData.role || formData.role,
+          email: user?.email,
         };
         
         setUser(updatedUser);
@@ -213,8 +210,63 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
     toast.info('✏️ Edit mode enabled');
   };
 
-  const handleChangeAvatar = () => {
-    toast.info('📸 Avatar upload feature coming soon!');
+  const handleChangeAvatar = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size should be less than 5MB');
+      return;
+    }
+
+    setAvatarUploading(true);
+
+    try {
+      const token = localStorage.getItem('auth_token') || localStorage.getItem('token');
+      if (!token) {
+        toast.error('Please login again');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('avatar', file);
+
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${apiUrl}/auth/avatar`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (data.success || data.data) {
+        const updatedUser = {
+          ...user,
+          avatar: data.data?.avatar || URL.createObjectURL(file),
+        };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+        window.dispatchEvent(new CustomEvent('userUpdated', { detail: updatedUser }));
+        toast.success('✅ Avatar updated successfully!');
+      } else {
+        toast.error(data.error || 'Failed to update avatar');
+      }
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      toast.error('Failed to upload avatar');
+    } finally {
+      setAvatarUploading(false);
+    }
   };
 
   // ============================================
@@ -265,27 +317,28 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] p-4 md:p-6">
-      <div className="w-full max-w-full">
+    <div className="min-h-screen w-full bg-gradient-to-br from-[#F8FAFC] via-[#F0F4F8] to-[#E8ECF1] p-4 md:p-6">
+      <div className="w-full max-w-6xl mx-auto">
         {/* Back Button */}
         <button
           onClick={goBack}
-          className="flex items-center gap-2 text-[#6B7280] hover:text-[#0F4C75] transition-colors mb-4 group cursor-pointer"
+          className="flex items-center gap-2 text-[#6B7280] hover:text-[#0F4C75] transition-all mb-4 group cursor-pointer bg-white/50 px-4 py-2 rounded-xl border border-[#BBE1FA] hover:bg-white hover:shadow-lg hover:shadow-[#0F4C75]/10"
         >
           <FaArrowLeft className="text-sm group-hover:-translate-x-1 transition-transform" />
-          Back to Dashboard
+          <span className="font-medium">Back to Dashboard</span>
         </button>
 
-        {/* No Card - Full Width */}
-        <div className="w-full">
-          {/* Top Accent Bar - Full Width */}
-          <div className="h-1.5 bg-gradient-to-r from-[#1B262C] via-[#0F4C75] to-[#3282B8] rounded-t-2xl"></div>
+        {/* Main Card */}
+        <div className="bg-white rounded-2xl shadow-xl border border-[#BBE1FA] overflow-hidden">
+          {/* Top Accent Bar */}
+          <div className="h-1.5 bg-gradient-to-r from-[#1B262C] via-[#0F4C75] to-[#3282B8]"></div>
 
-          <div className="p-6 w-full">
+          <div className="p-6 md:p-8">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
               <div>
-                <h2 className="text-2xl font-bold text-[#1B262C]">
+                <h2 className="text-2xl font-bold text-[#1B262C] flex items-center gap-2">
+                  <FaUserCircle className="text-[#0F4C75]" />
                   {isEditing ? 'Edit Profile' : 'Profile'}
                 </h2>
                 <p className="text-sm text-[#6B7280] mt-0.5">
@@ -295,7 +348,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
               {!isEditing ? (
                 <button
                   onClick={handleEditProfile}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-xl hover:bg-[#3282B8]/20 transition-all duration-200 font-medium cursor-pointer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white rounded-xl font-medium hover:shadow-lg hover:shadow-[#0F4C75]/30 transition-all duration-300 cursor-pointer"
                 >
                   <FaEdit className="text-sm" />
                   Edit Profile
@@ -327,26 +380,47 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
               )}
             </div>
 
-            {/* Profile Content - Full Width No Card */}
-            <div className="w-full">
-              {/* Avatar & Name - Full Width */}
-              <div className="flex items-center gap-6 mb-6 p-4 bg-white/50 rounded-xl border border-[#BBE1FA]">
-                <div className="relative">
+            {/* Profile Content */}
+            <div>
+              {/* Avatar & Name */}
+              <div className="flex items-center gap-6 mb-6 p-4 bg-gradient-to-br from-[#F8FAFC] to-[#F0F4F8] rounded-xl border border-[#BBE1FA]">
+                <div className="relative group">
                   <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#0F4C75] to-[#3282B8] flex items-center justify-center text-white text-3xl font-bold shadow-lg shadow-[#0F4C75]/25">
-                    {getUserInitials()}
+                    {user.avatar ? (
+                      <img src={user.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      getUserInitials()
+                    )}
                   </div>
-                  {isEditing && (
-                    <button 
-                      onClick={handleChangeAvatar}
-                      className="absolute bottom-0 right-0 p-1.5 bg-white rounded-full border border-[#3282B8] hover:bg-[#3282B8]/10 transition-colors shadow-sm cursor-pointer"
-                    >
-                      <FaCamera className="text-xs text-[#0F4C75]" />
-                    </button>
+                  <label 
+                    className={`absolute bottom-0 right-0 p-1.5 bg-white rounded-full border border-[#3282B8] hover:bg-[#3282B8]/10 transition-colors shadow-sm cursor-pointer ${!isEditing ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  >
+                    <FaCamera className={`text-xs ${isEditing ? 'text-[#0F4C75]' : 'text-[#BBE1FA]'}`} />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleChangeAvatar}
+                      className="hidden"
+                      disabled={!isEditing || avatarUploading}
+                    />
+                  </label>
+                  {avatarUploading && (
+                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center">
+                      <FaSpinner className="text-white text-2xl animate-spin" />
+                    </div>
                   )}
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-[#1B262C]">{getDisplayName()}</h3>
-                  <p className="text-sm text-[#0F4C75] font-medium">{user.role || 'User'}</p>
+                  <h3 className="text-xl font-bold text-[#1B262C] flex items-center gap-2">
+                    {getDisplayName()}
+                    <span className="text-xs bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full border border-green-500/20">
+                      <FaCheckCircle className="inline text-[10px] mr-1" /> Active
+                    </span>
+                  </h3>
+                  <p className="text-sm text-[#0F4C75] font-medium flex items-center gap-1.5">
+                    <FaShieldAlt className="text-xs" />
+                    {user.role || 'User'}
+                  </p>
                   <p className="text-xs text-[#6B7280] mt-1 flex items-center gap-1.5">
                     <FaCalendarAlt className="text-[10px] text-[#0F4C75]" />
                     Member since {user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
@@ -354,9 +428,10 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                 </div>
               </div>
 
-              {/* Profile Info Grid - Full Width */}
+              {/* Profile Info Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Name */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaUser className="text-[10px] text-[#0F4C75]" /> Full Name
                   </p>
@@ -366,7 +441,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                       name="name"
                       value={formData.name}
                       onChange={handleInputChange}
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
+                      className="w-full mt-1 px-3 py-2 bg-white border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
                       placeholder="Enter your full name"
                     />
                   ) : (
@@ -374,27 +449,23 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                   )}
                 </div>
 
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Email */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaEnvelope className="text-[10px] text-[#0F4C75]" /> Email Address
                   </p>
-                  {isEditing ? (
-                    <input
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#6B7280] text-sm cursor-not-allowed"
-                      disabled
-                    />
-                  ) : (
-                    <p className="text-sm text-[#1B262C] font-medium">{user.email || 'N/A'}</p>
-                  )}
-                  {isEditing && (
-                    <p className="text-[10px] text-[#6B7280] mt-1">Email cannot be changed</p>
-                  )}
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#6B7280] text-sm cursor-not-allowed"
+                    disabled
+                  />
+                  <p className="text-[10px] text-[#6B7280] mt-1">Email cannot be changed</p>
                 </div>
 
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Phone */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaPhone className="text-[10px] text-[#0F4C75]" /> Phone Number
                   </p>
@@ -404,7 +475,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                       name="phone"
                       value={formData.phone}
                       onChange={handleInputChange}
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
+                      className="w-full mt-1 px-3 py-2 bg-white border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
                       placeholder="Enter your phone number"
                     />
                   ) : (
@@ -412,7 +483,8 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                   )}
                 </div>
 
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Role */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaBriefcase className="text-[10px] text-[#0F4C75]" /> Role / Position
                   </p>
@@ -421,7 +493,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                       name="role"
                       value={formData.role}
                       onChange={handleInputChange}
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
+                      className="w-full mt-1 px-3 py-2 bg-white border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
                     >
                       <option value="Admin">Admin</option>
                       <option value="Senior Attorney">Senior Attorney</option>
@@ -434,7 +506,8 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                   )}
                 </div>
 
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Company */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaBuilding className="text-[10px] text-[#0F4C75]" /> Company / Firm
                   </p>
@@ -444,7 +517,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                       name="company"
                       value={formData.company}
                       onChange={handleInputChange}
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
+                      className="w-full mt-1 px-3 py-2 bg-white border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
                       placeholder="Enter your company name"
                     />
                   ) : (
@@ -452,7 +525,8 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                   )}
                 </div>
 
-                <div className="p-4 bg-white rounded-xl border border-[#BBE1FA]">
+                {/* Address */}
+                <div className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA] hover:shadow-md transition-shadow">
                   <p className="text-xs text-[#6B7280] flex items-center gap-1.5">
                     <FaMapMarkerAlt className="text-[10px] text-[#0F4C75]" /> Address
                   </p>
@@ -462,7 +536,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
                       value={formData.address}
                       onChange={handleInputChange}
                       rows="2"
-                      className="w-full mt-1 px-3 py-2 bg-[#F0F4F8] border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
+                      className="w-full mt-1 px-3 py-2 bg-white border border-[#BBE1FA] rounded-lg text-[#1B262C] text-sm focus:border-[#3282B8] focus:ring-4 focus:ring-[#3282B8]/10 focus:outline-none transition-all"
                       placeholder="Enter your address"
                     />
                   ) : (
@@ -473,7 +547,7 @@ const Profile = ({ onNavigate, onUserUpdate }) => {
 
               {/* Edit Mode Hint */}
               {isEditing && (
-                <div className="mt-4 p-3 bg-[#3282B8]/5 rounded-xl border border-[#3282B8]/20 text-center w-full">
+                <div className="mt-4 p-3 bg-gradient-to-r from-[#3282B8]/5 to-[#0F4C75]/5 rounded-xl border border-[#3282B8]/20 text-center">
                   <p className="text-xs text-[#6B7280]">
                     <span className="text-[#0F4C75] font-medium">✏️ Edit Mode:</span> Update your information and click "Save Changes"
                   </p>

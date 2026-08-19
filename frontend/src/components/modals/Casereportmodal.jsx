@@ -8,7 +8,10 @@ import {
   FaFileWord, 
   FaChevronDown, 
   FaSpinner,
-  FaPrint
+  FaPrint,
+  FaShare,
+  FaCheckSquare,
+  FaRegSquare
 } from 'react-icons/fa';
 import { GiScales } from 'react-icons/gi';
 import toast from 'react-hot-toast';
@@ -67,6 +70,9 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
     minute: '2-digit'
   });
 
+  // Get all cases - if caseData has _isAllCases flag, show all cases
+  const allCases = caseData._isAllCases ? caseData.allCases : [caseData];
+
   // ============================================
   // GENERATE REPORT CONTENT
   // ============================================
@@ -87,68 +93,90 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>Case Report - ${caseData.caseNumber || 'N/A'}</title>
+  <title>Case Report</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: 'Times New Roman', Times, serif;
+      font-family: 'Segoe UI', Arial, sans-serif;
       background: #ffffff;
       color: #000000;
       padding: 40px;
       max-width: 210mm;
       margin: 0 auto;
-      line-height: 1.5;
+      line-height: 1.6;
     }
     .report-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
+      text-align: center;
       border-bottom: 2px solid #000000;
-      padding-bottom: 12px;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .report-header h1 {
+      font-size: 28px;
+      color: #000000;
+      margin: 0;
+      font-weight: 700;
+    }
+    .report-header .subtitle {
+      font-size: 13px;
+      color: #555555;
+      margin-top: 4px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .report-header .generated-date {
+      font-size: 13px;
+      color: #555555;
+      margin-top: 8px;
+    }
+    
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #000000;
+      border-bottom: 2px solid #000000;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      margin-top: 24px;
+      text-transform: uppercase;
+    }
+    
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
       margin-bottom: 16px;
     }
-    .report-brand { display: flex; align-items: center; gap: 10px; }
-    .report-brand-icon { font-size: 28px; }
-    .report-brand-name { font-size: 20px; font-weight: 700; }
-    .report-brand-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #555; }
-    .report-header-right { text-align: right; }
-    .report-doc-title { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; }
-    .report-doc-date { font-size: 10.5px; color: #444; margin-top: 2px; }
-    
-    .report-section { margin-bottom: 16px; }
-    .report-section-title {
-      font-size: 12.5px;
+    .report-table th {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 2px solid #000000;
       font-weight: 700;
+      color: #000000;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      border-bottom: 1px solid #000000;
-      padding-bottom: 3px;
-      margin-bottom: 8px;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+    .report-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #dddddd;
+      color: #000000;
+      vertical-align: top;
+    }
+    .report-table tr:last-child td {
+      border-bottom: none;
+    }
+    .report-table .check-mark {
+      color: #000000;
+      font-weight: 700;
     }
     
-    .report-kv-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    .report-kv-table td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid #eee; }
-    .kv-label { width: 18%; color: #555; font-weight: 600; white-space: nowrap; }
-    .kv-value { width: 32%; font-weight: 500; }
-    .vs-sep { font-weight: 700; margin: 0 4px; }
-    
-    .report-footer {
-      display: flex;
-      justify-content: space-between;
-      font-size: 9.5px;
-      color: #666;
-      border-top: 1px solid #000000;
-      padding-top: 8px;
-      margin-top: 16px;
-    }
-    .report-disclaimer {
-      font-size: 8.5px;
-      color: #888;
-      margin-top: 6px;
-      line-height: 1.4;
-      font-style: italic;
-      border-top: 1px solid #eee;
-      padding-top: 8px;
+    .empty-box {
+      display: inline-block;
+      width: 80px;
+      height: 24px;
+      border: 1px solid #999999;
+      background: #ffffff;
     }
     
     @media print {
@@ -165,7 +193,7 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
   };
 
   // ============================================
-  // ✅ DOWNLOAD AS PDF (.pdf) - Using jsPDF
+  // ✅ DOWNLOAD AS PDF (.pdf) - Using Print
   // ============================================
   const downloadAsPDF = async () => {
     setIsDownloading(true);
@@ -178,41 +206,26 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
         return;
       }
 
-      // Create a hidden iframe for printing
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '-9999px';
-      iframe.style.top = '-9999px';
-      iframe.style.width = '210mm';
-      iframe.style.height = '297mm';
-      iframe.style.border = 'none';
-      document.body.appendChild(iframe);
+      const printWindow = window.open('', '_blank', 'width=900,height=700');
+      if (!printWindow) {
+        toast.error('Please allow popups to print');
+        setIsDownloading(false);
+        return;
+      }
 
-      const iframeDoc = iframe.contentWindow.document;
-      iframeDoc.open();
-      iframeDoc.write(content);
-      iframeDoc.close();
+      printWindow.document.write(content);
+      printWindow.document.close();
 
-      // Wait for content to load then print
       setTimeout(() => {
         try {
-          iframe.contentWindow.focus();
-          iframe.contentWindow.print();
-          
-          // Clean up after print
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-            setIsDownloading(false);
-            setShowDownloadOptions(false);
-            toast.success('✅ PDF saved successfully!');
-          }, 2000);
+          printWindow.focus();
+          printWindow.print();
+          setIsDownloading(false);
+          setShowDownloadOptions(false);
+          toast.success('✅ PDF saved successfully!');
+          setTimeout(() => printWindow.close(), 1000);
         } catch (err) {
           console.error('Print error:', err);
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe);
-          }
           setIsDownloading(false);
           toast.error('Please allow popups and try again');
         }
@@ -239,14 +252,13 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
         return;
       }
 
-      // Create Word document with proper formatting
       const wordContent = `
 <html xmlns:o='urn:schemas-microsoft-com:office:office' 
       xmlns:w='urn:schemas-microsoft-com:office:word' 
       xmlns='http://www.w3.org/TR/REC-html40'>
 <head>
   <meta charset="UTF-8">
-  <title>Case Report - ${caseData.caseNumber || 'N/A'}</title>
+  <title>Case Report</title>
   <!--[if gte mso 9]>
   <xml>
     <w:WordDocument>
@@ -257,60 +269,83 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
   <![endif]-->
   <style>
     body { 
-      font-family: 'Times New Roman', Times, serif;
+      font-family: 'Segoe UI', Arial, sans-serif;
       font-size: 12pt;
       margin: 40px;
-      line-height: 1.5;
+      line-height: 1.6;
+      color: #000000;
     }
     .report-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
+      text-align: center;
       border-bottom: 2px solid #000000;
-      padding-bottom: 12px;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .report-header h1 {
+      font-size: 28pt;
+      color: #000000;
+      margin: 0;
+      font-weight: 700;
+    }
+    .report-header .subtitle {
+      font-size: 13pt;
+      color: #555555;
+      margin-top: 4px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .report-header .generated-date {
+      font-size: 13pt;
+      color: #555555;
+      margin-top: 8px;
+    }
+    
+    .section-title {
+      font-size: 16pt;
+      font-weight: 700;
+      color: #000000;
+      border-bottom: 2px solid #000000;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      margin-top: 24px;
+      text-transform: uppercase;
+    }
+    
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12pt;
       margin-bottom: 16px;
     }
-    .report-brand { display: flex; align-items: center; gap: 10px; }
-    .report-brand-name { font-size: 20pt; font-weight: 700; }
-    .report-brand-tag { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.08em; color: #555; }
-    .report-header-right { text-align: right; }
-    .report-doc-title { font-size: 15pt; font-weight: 700; letter-spacing: 0.08em; }
-    .report-doc-date { font-size: 10.5pt; color: #444; margin-top: 2px; }
-    
-    .report-section { margin-bottom: 16px; }
-    .report-section-title {
-      font-size: 12.5pt;
+    .report-table th {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 2px solid #000000;
       font-weight: 700;
+      color: #000000;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      border-bottom: 1px solid #000000;
-      padding-bottom: 3px;
-      margin-bottom: 8px;
+      font-size: 11pt;
+    }
+    .report-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #dddddd;
+      color: #000000;
+      vertical-align: top;
+    }
+    .report-table tr:last-child td {
+      border-bottom: none;
+    }
+    .report-table .check-mark {
+      color: #000000;
+      font-weight: 700;
     }
     
-    .report-kv-table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
-    .report-kv-table td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid #eee; }
-    .kv-label { width: 18%; color: #555; font-weight: 600; white-space: nowrap; }
-    .kv-value { width: 32%; font-weight: 500; }
-    .vs-sep { font-weight: 700; margin: 0 4px; }
-    
-    .report-footer {
-      display: flex;
-      justify-content: space-between;
-      font-size: 9.5pt;
-      color: #666;
-      border-top: 1px solid #000000;
-      padding-top: 8px;
-      margin-top: 16px;
-    }
-    .report-disclaimer {
-      font-size: 8.5pt;
-      color: #888;
-      margin-top: 6px;
-      line-height: 1.4;
-      font-style: italic;
-      border-top: 1px solid #eee;
-      padding-top: 8px;
+    .empty-box {
+      display: inline-block;
+      width: 80pt;
+      height: 24pt;
+      border: 1px solid #999999;
+      background: #ffffff;
     }
   </style>
 </head>
@@ -320,7 +355,6 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
 </html>
       `;
 
-      // Create blob with proper MIME type for Word
       const blob = new Blob([wordContent], { 
         type: 'application/msword;charset=utf-8' 
       });
@@ -328,7 +362,7 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Case_Report_${caseData.caseNumber || 'case'}_${new Date().toISOString().split('T')[0]}.doc`;
+      link.download = `Case_Report_${new Date().toISOString().split('T')[0]}.doc`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -344,6 +378,61 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
       console.error('Word download error:', error);
       toast.error('Failed to generate Word document');
       setIsDownloading(false);
+    }
+  };
+
+  // ============================================
+  // PRINT REPORT
+  // ============================================
+  const handlePrint = () => {
+    const content = generateFullHTML();
+    if (!content) {
+      toast.error('Report content not available');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'width=900,height=700');
+    if (!printWindow) {
+      toast.error('Please allow popups to print');
+      return;
+    }
+
+    printWindow.document.write(content);
+    printWindow.document.close();
+
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+      setTimeout(() => printWindow.close(), 1000);
+    }, 500);
+  };
+
+  // ============================================
+  // SHARE REPORT
+  // ============================================
+  const handleShare = () => {
+    let text = `📋 Case Report\n\n`;
+    allCases.forEach((c, index) => {
+      text += `${index + 1}. Case: ${c.caseNumber || 'N/A'}\n`;
+      text += `   Title: ${c.caseTitle || c.title || 'N/A'}\n`;
+      text += `   Plaintiff VS Defendant: ${c.plaintiff || 'N/A'} VS ${c.defendant || 'N/A'}\n`;
+      text += `   Court: ${getCourtName(c)}\n`;
+      text += `   Nature: ${getNatureOfCase(c)}\n`;
+      text += `   Hearing: ${getNextHearingDate(c)}\n\n`;
+    });
+    text += `Generated by JurisFlow · ${generatedOn}`;
+    
+    if (navigator.share) {
+      navigator.share({
+        title: `Case Report`,
+        text: text,
+      }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(text).then(() => {
+        toast.success('📋 Report copied to clipboard!');
+      }).catch(() => {
+        toast.info('Share this report via email or message');
+      });
     }
   };
 
@@ -389,18 +478,25 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
               <GiScales />
             </div>
             <div>
-              <p className="report-toolbar-title">Case Detail Report</p>
-              <p className="report-toolbar-sub">#{caseData.caseNumber || 'N/A'}</p>
+              <p className="report-toolbar-title">Case Report</p>
+              <p className="report-toolbar-sub">{allCases.length} case{allCases.length > 1 ? 's' : ''}</p>
             </div>
           </div>
           <div className="report-toolbar-actions">
-            {onAddHearing && (
+            {onAddHearing && allCases.length === 1 && (
               <button className="report-btn report-btn-primary" onClick={() => onAddHearing(caseData)}>
                 <FaPlusCircle /> Add Hearing
               </button>
             )}
             
-            {/* Download Button with Dropdown - ONLY PDF & WORD */}
+            <button className="report-btn report-btn-primary" onClick={handlePrint}>
+              <FaPrint /> Print
+            </button>
+            
+            <button className="report-btn report-btn-primary" onClick={handleShare}>
+              <FaShare /> Share
+            </button>
+            
             <div className="download-dropdown-container relative">
               <button 
                 className="report-btn report-btn-primary flex items-center gap-2" 
@@ -417,7 +513,7 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
               </button>
               
               {showDownloadOptions && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-2xl py-2 z-50 border border-[#3282B8]/30 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-2xl py-2 z-50 border border-gray-300 overflow-hidden">
                   {downloadOptions.map((option) => (
                     <button
                       key={option.id}
@@ -426,14 +522,14 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
                         option.action();
                       }}
                       disabled={isDownloading}
-                      className={`w-full flex items-center gap-3 px-4 py-3 text-sm text-[#1B262C] ${option.bg} transition-all duration-200 border-b border-[#BBE1FA]/30 last:border-0 disabled:opacity-50 disabled:cursor-not-allowed`}
+                      className={`w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-700 ${option.bg} transition-all duration-200 border-b border-gray-100 last:border-0 disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
-                      <div className="w-8 h-8 rounded-lg bg-[#F0F4F8] flex items-center justify-center flex-shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0">
                         <option.icon className={`text-lg ${option.color}`} />
                       </div>
                       <div className="flex-1 text-left">
                         <div className="font-medium">{option.label}</div>
-                        <div className="text-xs text-[#6B7280]">{option.description}</div>
+                        <div className="text-xs text-gray-500">{option.description}</div>
                       </div>
                     </button>
                   ))}
@@ -450,62 +546,48 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
         <div className="report-page-wrap">
           <div id="case-report-a4" className="report-page" ref={reportRef}>
 
-            {/* Header */}
+            {/* Header - Black and white only */}
             <div className="report-header">
-              <div className="report-brand">
-                <GiScales className="report-brand-icon" />
-                <div>
-                  <div className="report-brand-name">JurisFlow</div>
-                  <div className="report-brand-tag">Legal Case Management System</div>
-                </div>
-              </div>
-              <div className="report-header-right">
-                <div className="report-doc-title">CASE DETAIL REPORT</div>
-                <div className="report-doc-date">Generated: {generatedOn}</div>
-              </div>
+              <h1>#JurisFlow</h1>
+              <div className="subtitle">LEGAL CASE MANAGEMENT SYSTEM</div>
+              <div className="generated-date">Generated: {generatedOn}</div>
             </div>
-            <div className="report-hr thick" />
 
-            {/* Case Information - ONLY 6 FIELDS */}
-            <div className="report-section">
-              <div className="report-section-title">Case Information</div>
-              <table className="report-kv-table">
-                <tbody>
-                  <tr>
-                    <td className="kv-label">Case Number</td>
-                    <td className="kv-value">#{caseData.caseNumber || 'N/A'}</td>
-                    <td className="kv-label">Title of the Case</td>
-                    <td className="kv-value">{caseData.caseTitle || caseData.title || 'N/A'}</td>
-                  </tr>
-                  <tr>
-                    <td className="kv-label">Plaintiff VS Defendant</td>
-                    <td className="kv-value" colSpan={3}>
-                      {caseData.plaintiff || 'N/A'} <span className="vs-sep">VS</span> {caseData.defendant || 'N/A'}
+            {/* Case Information - Table format matching the image */}
+            <div className="section-title">CASE DETAIL REPORT</div>
+            
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th>Case No.</th>
+                  <th>Title of Case</th>
+                  <th>Plaintiff VS Defendant</th>
+                  <th>Court Name</th>
+                  <th>Nature of Case</th>
+                  <th>Next Hearing</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allCases.map((c, index) => (
+                  <tr key={index}>
+                    <td>#{c.caseNumber || 'N/A'}</td>
+                    <td>{c.caseTitle || c.title || 'N/A'}</td>
+                    <td>
+                      <span className="check-mark">☑</span> {c.plaintiff || 'N/A'} VS {c.defendant || 'N/A'}
+                    </td>
+                    <td>
+                      <span className="check-mark">☑</span> {getCourtName(c)}
+                    </td>
+                    <td>{getNatureOfCase(c)}</td>
+                    <td>
+                      <div className="empty-box"></div>
                     </td>
                   </tr>
-                  <tr>
-                    <td className="kv-label">Name of the Court</td>
-                    <td className="kv-value">{getCourtName(caseData)}</td>
-                    <td className="kv-label">Nature of the Case</td>
-                    <td className="kv-value">{getNatureOfCase(caseData)}</td>
-                  </tr>
-                  <tr>
-                    <td className="kv-label">Date of Hearing</td>
-                    <td className="kv-value" colSpan={3}>{getNextHearingDate(caseData)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
 
-            {/* Footer */}
-            <div className="report-hr" />
-            <div className="report-footer">
-              <span>Report generated by JurisFlow &middot; {generatedOn}</span>
-              <span>Page 1</span>
-            </div>
-            <div className="report-disclaimer">
-              This is a system-generated document intended for internal reference only.
-            </div>
+            {/* FOOTER REMOVED - Nothing below the table */}
           </div>
         </div>
       </div>
@@ -532,7 +614,7 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
           top: 0;
           z-index: 5;
           width: 100%;
-          max-width: 900px;
+          max-width: 1100px;
           margin: 0 auto 10px;
           background: #1B262C;
           border: 1px solid #3282B8;
@@ -613,64 +695,84 @@ const CaseReportModal = ({ isOpen, onClose, caseData, onAddHearing }) => {
           min-height: 297mm;
           background: #ffffff;
           color: #000000;
-          font-family: 'Times New Roman', Times, serif;
+          font-family: 'Segoe UI', Arial, sans-serif;
           padding: 18mm 16mm;
           box-shadow: 0 10px 40px rgba(0,0,0,0.3);
           box-sizing: border-box;
         }
 
         .report-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 16px;
+          text-align: center;
+          border-bottom: 2px solid #000000;
+          padding-bottom: 20px;
+          margin-bottom: 30px;
         }
-        .report-brand { display: flex; align-items: center; gap: 10px; }
-        .report-brand-icon { font-size: 28px; color: #000000; }
-        .report-brand-name { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; color: #000000; }
-        .report-brand-tag { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; }
-        .report-header-right { text-align: right; }
-        .report-doc-title { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: #000000; }
-        .report-doc-date { font-size: 10.5px; color: #444; margin-top: 2px; }
-
-        .report-hr { border-top: 1px solid #999; margin: 10px 0; }
-        .report-hr.thick { border-top: 2px solid #000000; margin: 10px 0 16px; }
-
-        .report-section { margin-bottom: 16px; }
-        .report-section-title {
-          font-size: 12.5px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
+        .report-header h1 {
+          font-size: 28px;
           color: #000000;
-          border-bottom: 1px solid #000000;
-          padding-bottom: 3px;
-          margin-bottom: 8px;
+          margin: 0;
+          font-weight: 700;
         }
-
-        .report-kv-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-        .report-kv-table td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid #eee; }
-        .kv-label { width: 18%; color: #555; font-weight: 600; white-space: nowrap; }
-        .kv-value { width: 32%; font-weight: 500; color: #000000; }
-        .vs-sep { color: #000000; font-weight: 700; margin: 0 4px; }
-
-        .report-footer {
-          display: flex;
-          justify-content: space-between;
-          font-size: 9.5px;
-          color: #555;
-          border-top: 1px solid #000000;
-          padding-top: 8px;
-          margin-top: 16px;
+        .report-header .subtitle {
+          font-size: 13px;
+          color: #555555;
+          margin-top: 4px;
+          letter-spacing: 2px;
+          text-transform: uppercase;
         }
-        .report-disclaimer {
-          font-size: 8.5px;
-          color: #888;
-          margin-top: 6px;
-          line-height: 1.4;
-          font-style: italic;
-          border-top: 1px solid #eee;
-          padding-top: 8px;
+        .report-header .generated-date {
+          font-size: 13px;
+          color: #555555;
+          margin-top: 8px;
+        }
+        
+        .section-title {
+          font-size: 16px;
+          font-weight: 700;
+          color: #000000;
+          border-bottom: 2px solid #000000;
+          padding-bottom: 8px;
+          margin-bottom: 16px;
+          margin-top: 24px;
+          text-transform: uppercase;
+        }
+        
+        .report-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 12px;
+          margin-bottom: 16px;
+        }
+        .report-table th {
+          text-align: left;
+          padding: 10px 8px;
+          border-bottom: 2px solid #000000;
+          font-weight: 700;
+          color: #000000;
+          text-transform: uppercase;
+          font-size: 11px;
+          letter-spacing: 0.5px;
+        }
+        .report-table td {
+          padding: 10px 8px;
+          border-bottom: 1px solid #dddddd;
+          color: #000000;
+          vertical-align: top;
+        }
+        .report-table tr:last-child td {
+          border-bottom: none;
+        }
+        .report-table .check-mark {
+          color: #000000;
+          font-weight: 700;
+        }
+        
+        .empty-box {
+          display: inline-block;
+          width: 80px;
+          height: 24px;
+          border: 1px solid #999999;
+          background: #ffffff;
         }
 
         @media print {

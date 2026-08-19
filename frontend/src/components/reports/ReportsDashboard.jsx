@@ -11,7 +11,8 @@ import {
   FaFileInvoice, FaCalendarCheck, FaUserTie, FaHome,
   FaList, FaChartArea, FaDollarSign, FaPercent,
   FaTachometerAlt, FaLayerGroup, FaTags, FaStar,
-  FaRegStar, FaRegCalendarAlt, FaRegClock, FaRegFileAlt
+  FaRegStar, FaRegCalendarAlt, FaRegClock, FaRegFileAlt,
+  FaSync
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
@@ -418,14 +419,14 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
   };
 
   // ============================================
-  // REPORT TYPE TABS
+  // REPORT TYPE TABS - UPDATED THEME
   // ============================================
   const reportTypes = [
-    { id: 'overview', label: 'Overview', icon: FaTachometerAlt, color: 'text-[#0F4C75]' },
-    { id: 'cases', label: 'Case Report', icon: FaGavel, color: 'text-[#3282B8]' },
-    { id: 'clients', label: 'Client Report', icon: FaUsers, color: 'text-[#22C55E]' },
-    { id: 'calendar', label: 'Calendar', icon: FaCalendarAlt, color: 'text-[#F59E0B]' },
-    { id: 'financial', label: 'Financial', icon: FaDollarSign, color: 'text-[#8B5CF6]' },
+    { id: 'overview', label: 'Overview', icon: FaTachometerAlt },
+    { id: 'cases', label: 'Case Report', icon: FaGavel },
+    { id: 'clients', label: 'Client Report', icon: FaUsers },
+    { id: 'calendar', label: 'Calendar', icon: FaCalendarAlt },
+    { id: 'financial', label: 'Financial', icon: FaDollarSign },
   ];
 
   // ============================================
@@ -448,15 +449,15 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
             {/* Quick Stats */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { label: 'Total Cases', value: data.totalCases, icon: FaGavel, color: 'text-[#1B262C]', bg: 'bg-[#F0F4F8]' },
-                { label: 'Active', value: data.activeCases, icon: FaCheckCircle, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                { label: 'Pending', value: data.pendingCases, icon: FaClock, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                { label: 'Closed', value: data.closedCases, icon: FaTimes, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
-                { label: 'Clients', value: data.totalClients, icon: FaUsers, color: 'text-[#0F4C75]', bg: 'bg-[#3282B8]/10' },
-                { label: 'Events', value: data.totalEvents, icon: FaCalendarAlt, color: 'text-[#8B5CF6]', bg: 'bg-[#8B5CF6]/10' },
+                { label: 'Total Cases', value: data.totalCases, icon: FaGavel },
+                { label: 'Active', value: data.activeCases, icon: FaCheckCircle },
+                { label: 'Pending', value: data.pendingCases, icon: FaClock },
+                { label: 'Closed', value: data.closedCases, icon: FaTimes },
+                { label: 'Clients', value: data.totalClients, icon: FaUsers },
+                { label: 'Events', value: data.totalEvents, icon: FaCalendarAlt },
               ].map((stat, index) => (
-                <div key={index} className={`p-4 ${stat.bg} rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:shadow-md transition-all cursor-pointer`} onClick={() => handleViewReport(stat.label)}>
-                  <stat.icon className={`mx-auto mb-1 ${stat.color} text-lg`} />
+                <div key={index} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:bg-white hover:shadow-md transition-all cursor-pointer" onClick={() => handleViewReport(stat.label)}>
+                  <stat.icon className="mx-auto mb-1 text-[#0F4C75] text-lg" />
                   <p className="text-2xl font-bold text-[#1B262C]">{stat.value}</p>
                   <p className="text-[10px] text-[#6B7280] font-medium uppercase tracking-wider">{stat.label}</p>
                 </div>
@@ -471,19 +472,16 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 </h3>
                 <div className="space-y-3">
                   {[
-                    { label: 'Urgent', count: data.urgentCases, color: 'bg-[#EF4444]', icon: FaStar },
-                    { label: 'High', count: data.highPriority, color: 'bg-[#F59E0B]', icon: FaArrowUp },
-                    { label: 'Medium', count: data.mediumPriority, color: 'bg-[#3282B8]', icon: FaArrowUp },
-                    { label: 'Low', count: data.lowPriority, color: 'bg-[#22C55E]', icon: FaArrowDown },
+                    { label: 'Urgent', count: data.urgentCases, color: 'bg-[#EF4444]' },
+                    { label: 'High', count: data.highPriority, color: 'bg-[#F59E0B]' },
+                    { label: 'Medium', count: data.mediumPriority, color: 'bg-[#3282B8]' },
+                    { label: 'Low', count: data.lowPriority, color: 'bg-[#22C55E]' },
                   ].map(p => {
                     const percentage = data.totalCases > 0 ? (p.count / data.totalCases) * 100 : 0;
                     return (
                       <div key={p.label}>
                         <div className="flex justify-between text-sm mb-1">
-                          <span className="flex items-center gap-2 text-[#6B7280]">
-                            <p.icon className="text-xs" />
-                            {p.label}
-                          </span>
+                          <span className="text-[#6B7280]">{p.label}</span>
                           <span className="text-[#1B262C] font-medium">{p.count}</span>
                         </div>
                         <div className="w-full bg-[#BBE1FA]/30 rounded-full h-2 overflow-hidden">
@@ -562,19 +560,19 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 <p className="text-sm text-[#6B7280]">Detailed case statistics from database</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaFilePdf /> PDF
                 </button>
-                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 rounded-lg hover:bg-[#22C55E]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#22C55E] border border-[#BBE1FA] rounded-lg hover:bg-[#22C55E]/10 hover:border-[#22C55E] transition-all text-xs font-medium">
                   <FaFileExcel /> Excel
                 </button>
-                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 rounded-lg hover:bg-[#F59E0B]/20 transition-all text-xs font-medium">
+                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#F59E0B] border border-[#BBE1FA] rounded-lg hover:bg-[#F59E0B]/10 hover:border-[#F59E0B] transition-all text-xs font-medium">
                   <FaFileDownload /> Export
                 </button>
-                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#8B5CF6]/10 text-[#8B5CF6] border border-[#8B5CF6]/30 rounded-lg hover:bg-[#8B5CF6]/20 transition-all text-xs font-medium">
+                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#8B5CF6] border border-[#BBE1FA] rounded-lg hover:bg-[#8B5CF6]/10 hover:border-[#8B5CF6] transition-all text-xs font-medium">
                   <FaPrint /> Print
                 </button>
-                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaShareAlt /> Share
                 </button>
               </div>
@@ -582,13 +580,13 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {[
-                { label: 'Total Cases', value: data.totalCases, color: 'text-[#1B262C]', bg: 'bg-[#F0F4F8]' },
-                { label: 'Active', value: data.activeCases, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                { label: 'Pending', value: data.pendingCases, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                { label: 'Closed', value: data.closedCases, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
+                { label: 'Total Cases', value: data.totalCases },
+                { label: 'Active', value: data.activeCases },
+                { label: 'Pending', value: data.pendingCases },
+                { label: 'Closed', value: data.closedCases },
               ].map((stat, index) => (
-                <div key={index} className={`p-4 ${stat.bg} rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:shadow-md transition-all cursor-pointer`} onClick={() => handleViewReport(stat.label)}>
-                  <p className="text-3xl font-bold ${stat.color}">{stat.value}</p>
+                <div key={index} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:bg-white hover:shadow-md transition-all cursor-pointer" onClick={() => handleViewReport(stat.label)}>
+                  <p className="text-3xl font-bold text-[#1B262C]">{stat.value}</p>
                   <p className="text-xs text-[#6B7280] font-medium uppercase tracking-wider mt-1">{stat.label}</p>
                 </div>
               ))}
@@ -601,12 +599,12 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 </h4>
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: 'Active', count: data.activeCases, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                    { label: 'Pending', count: data.pendingCases, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                    { label: 'Closed', count: data.closedCases, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
+                    { label: 'Active', count: data.activeCases },
+                    { label: 'Pending', count: data.pendingCases },
+                    { label: 'Closed', count: data.closedCases },
                   ].map((item, i) => (
-                    <div key={i} className={`p-3 ${item.bg} rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] transition-all`} onClick={() => handleViewReport(item.label)}>
-                      <p className={`text-2xl font-bold ${item.color}`}>{item.count}</p>
+                    <div key={i} className="p-3 bg-[#F8FAFC] rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] hover:bg-white transition-all" onClick={() => handleViewReport(item.label)}>
+                      <p className="text-2xl font-bold text-[#1B262C]">{item.count}</p>
                       <p className="text-xs text-[#6B7280]">{item.label}</p>
                     </div>
                   ))}
@@ -619,13 +617,13 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 </h4>
                 <div className="grid grid-cols-4 gap-2">
                   {[
-                    { label: 'Urgent', count: data.urgentCases, color: 'text-[#EF4444]', bg: 'bg-[#EF4444]/10' },
-                    { label: 'High', count: data.highPriority, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                    { label: 'Medium', count: data.mediumPriority, color: 'text-[#3282B8]', bg: 'bg-[#3282B8]/10' },
-                    { label: 'Low', count: data.lowPriority, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
+                    { label: 'Urgent', count: data.urgentCases },
+                    { label: 'High', count: data.highPriority },
+                    { label: 'Medium', count: data.mediumPriority },
+                    { label: 'Low', count: data.lowPriority },
                   ].map((item, i) => (
-                    <div key={i} className={`p-2 ${item.bg} rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] transition-all`} onClick={() => handleViewReport(item.label)}>
-                      <p className={`text-lg font-bold ${item.color}`}>{item.count}</p>
+                    <div key={i} className="p-2 bg-[#F8FAFC] rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] hover:bg-white transition-all" onClick={() => handleViewReport(item.label)}>
+                      <p className="text-lg font-bold text-[#1B262C]">{item.count}</p>
                       <p className="text-[9px] text-[#6B7280]">{item.label}</p>
                     </div>
                   ))}
@@ -663,19 +661,19 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 <p className="text-sm text-[#6B7280]">Client statistics from database</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaFilePdf /> PDF
                 </button>
-                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 rounded-lg hover:bg-[#22C55E]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#22C55E] border border-[#BBE1FA] rounded-lg hover:bg-[#22C55E]/10 hover:border-[#22C55E] transition-all text-xs font-medium">
                   <FaFileExcel /> Excel
                 </button>
-                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 rounded-lg hover:bg-[#F59E0B]/20 transition-all text-xs font-medium">
+                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#F59E0B] border border-[#BBE1FA] rounded-lg hover:bg-[#F59E0B]/10 hover:border-[#F59E0B] transition-all text-xs font-medium">
                   <FaFileDownload /> Export
                 </button>
-                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#8B5CF6]/10 text-[#8B5CF6] border border-[#8B5CF6]/30 rounded-lg hover:bg-[#8B5CF6]/20 transition-all text-xs font-medium">
+                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#8B5CF6] border border-[#BBE1FA] rounded-lg hover:bg-[#8B5CF6]/10 hover:border-[#8B5CF6] transition-all text-xs font-medium">
                   <FaPrint /> Print
                 </button>
-                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaShareAlt /> Share
                 </button>
               </div>
@@ -683,12 +681,12 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { label: 'Total Clients', value: data.totalClients, color: 'text-[#1B262C]', bg: 'bg-[#F0F4F8]' },
-                { label: 'Active', value: data.activeClients, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                { label: 'Inactive', value: data.inactiveClients, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
+                { label: 'Total Clients', value: data.totalClients },
+                { label: 'Active', value: data.activeClients },
+                { label: 'Inactive', value: data.inactiveClients },
               ].map((stat, index) => (
-                <div key={index} className={`p-4 ${stat.bg} rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:shadow-md transition-all cursor-pointer`} onClick={() => handleViewReport(stat.label)}>
-                  <p className={`text-3xl font-bold ${stat.color}`}>{stat.value}</p>
+                <div key={index} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:bg-white hover:shadow-md transition-all cursor-pointer" onClick={() => handleViewReport(stat.label)}>
+                  <p className="text-3xl font-bold text-[#1B262C]">{stat.value}</p>
                   <p className="text-xs text-[#6B7280] font-medium uppercase tracking-wider mt-1">{stat.label}</p>
                 </div>
               ))}
@@ -701,12 +699,12 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 </h4>
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: 'Active', count: data.activeClients, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                    { label: 'Pending', count: data.pendingClients, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                    { label: 'Inactive', count: data.inactiveClients, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
+                    { label: 'Active', count: data.activeClients },
+                    { label: 'Pending', count: data.pendingClients },
+                    { label: 'Inactive', count: data.inactiveClients },
                   ].map((item, i) => (
-                    <div key={i} className={`p-3 ${item.bg} rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] transition-all`} onClick={() => handleViewReport(item.label)}>
-                      <p className={`text-2xl font-bold ${item.color}`}>{item.count}</p>
+                    <div key={i} className="p-3 bg-[#F8FAFC] rounded-lg border border-[#BBE1FA]/50 text-center cursor-pointer hover:border-[#3282B8] hover:bg-white transition-all" onClick={() => handleViewReport(item.label)}>
+                      <p className="text-2xl font-bold text-[#1B262C]">{item.count}</p>
                       <p className="text-xs text-[#6B7280]">{item.label}</p>
                     </div>
                   ))}
@@ -778,19 +776,19 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 <p className="text-sm text-[#6B7280]">Event statistics from database</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaFilePdf /> PDF
                 </button>
-                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 rounded-lg hover:bg-[#22C55E]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#22C55E] border border-[#BBE1FA] rounded-lg hover:bg-[#22C55E]/10 hover:border-[#22C55E] transition-all text-xs font-medium">
                   <FaFileExcel /> Excel
                 </button>
-                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 rounded-lg hover:bg-[#F59E0B]/20 transition-all text-xs font-medium">
+                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#F59E0B] border border-[#BBE1FA] rounded-lg hover:bg-[#F59E0B]/10 hover:border-[#F59E0B] transition-all text-xs font-medium">
                   <FaFileDownload /> Export
                 </button>
-                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#8B5CF6]/10 text-[#8B5CF6] border border-[#8B5CF6]/30 rounded-lg hover:bg-[#8B5CF6]/20 transition-all text-xs font-medium">
+                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#8B5CF6] border border-[#BBE1FA] rounded-lg hover:bg-[#8B5CF6]/10 hover:border-[#8B5CF6] transition-all text-xs font-medium">
                   <FaPrint /> Print
                 </button>
-                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaShareAlt /> Share
                 </button>
               </div>
@@ -798,12 +796,12 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { label: 'Total Events', value: data.totalEvents, color: 'text-[#1B262C]', bg: 'bg-[#F0F4F8]' },
-                { label: 'Upcoming', value: data.upcomingEvents, color: 'text-[#0F4C75]', bg: 'bg-[#3282B8]/10' },
-                { label: 'Past', value: data.pastEvents, color: 'text-[#6B7280]', bg: 'bg-[#6B7280]/10' },
+                { label: 'Total Events', value: data.totalEvents },
+                { label: 'Upcoming', value: data.upcomingEvents },
+                { label: 'Past', value: data.pastEvents },
               ].map((stat, index) => (
-                <div key={index} className={`p-4 ${stat.bg} rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:shadow-md transition-all cursor-pointer`} onClick={() => handleViewReport(stat.label)}>
-                  <p className={`text-3xl font-bold ${stat.color}`}>{stat.value}</p>
+                <div key={index} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:bg-white hover:shadow-md transition-all cursor-pointer" onClick={() => handleViewReport(stat.label)}>
+                  <p className="text-3xl font-bold text-[#1B262C]">{stat.value}</p>
                   <p className="text-xs text-[#6B7280] font-medium uppercase tracking-wider mt-1">{stat.label}</p>
                 </div>
               ))}
@@ -861,19 +859,19 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 <p className="text-sm text-[#6B7280]">Financial statistics from database</p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportPDF} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaFilePdf /> PDF
                 </button>
-                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 rounded-lg hover:bg-[#22C55E]/20 transition-all text-xs font-medium">
+                <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#22C55E] border border-[#BBE1FA] rounded-lg hover:bg-[#22C55E]/10 hover:border-[#22C55E] transition-all text-xs font-medium">
                   <FaFileExcel /> Excel
                 </button>
-                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/30 rounded-lg hover:bg-[#F59E0B]/20 transition-all text-xs font-medium">
+                <button onClick={handleDownloadReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#F59E0B] border border-[#BBE1FA] rounded-lg hover:bg-[#F59E0B]/10 hover:border-[#F59E0B] transition-all text-xs font-medium">
                   <FaFileDownload /> Export
                 </button>
-                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#8B5CF6]/10 text-[#8B5CF6] border border-[#8B5CF6]/30 rounded-lg hover:bg-[#8B5CF6]/20 transition-all text-xs font-medium">
+                <button onClick={handlePrintReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#8B5CF6] border border-[#BBE1FA] rounded-lg hover:bg-[#8B5CF6]/10 hover:border-[#8B5CF6] transition-all text-xs font-medium">
                   <FaPrint /> Print
                 </button>
-                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-lg hover:bg-[#3282B8]/20 transition-all text-xs font-medium">
+                <button onClick={handleShareReport} className="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-lg hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all text-xs font-medium">
                   <FaShareAlt /> Share
                 </button>
               </div>
@@ -881,12 +879,12 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { label: 'Total Amount', value: `$${data.totalAmount.toLocaleString()}`, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
-                { label: 'Average', value: `$${data.avgAmount.toLocaleString()}`, color: 'text-[#0F4C75]', bg: 'bg-[#3282B8]/10' },
-                { label: 'Total Cases', value: data.totalCases, color: 'text-[#1B262C]', bg: 'bg-[#F0F4F8]' },
+                { label: 'Total Amount', value: `$${data.totalAmount.toLocaleString()}` },
+                { label: 'Average', value: `$${data.avgAmount.toLocaleString()}` },
+                { label: 'Total Cases', value: data.totalCases },
               ].map((stat, index) => (
-                <div key={index} className={`p-4 ${stat.bg} rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:shadow-md transition-all cursor-pointer`} onClick={() => handleViewReport(stat.label)}>
-                  <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
+                <div key={index} className="p-4 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]/50 text-center hover:border-[#3282B8] hover:bg-white hover:shadow-md transition-all cursor-pointer" onClick={() => handleViewReport(stat.label)}>
+                  <p className="text-2xl font-bold text-[#1B262C]">{stat.value}</p>
                   <p className="text-xs text-[#6B7280] font-medium uppercase tracking-wider mt-1">{stat.label}</p>
                 </div>
               ))}
@@ -920,14 +918,14 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
                 </h4>
                 <div className="space-y-3">
                   {[
-                    { label: 'Urgent', count: data.urgentCases, color: 'text-[#EF4444]', bg: 'bg-[#EF4444]/10' },
-                    { label: 'High', count: data.highPriority, color: 'text-[#F59E0B]', bg: 'bg-[#F59E0B]/10' },
-                    { label: 'Medium', count: data.mediumPriority, color: 'text-[#3282B8]', bg: 'bg-[#3282B8]/10' },
-                    { label: 'Low', count: data.lowPriority, color: 'text-[#22C55E]', bg: 'bg-[#22C55E]/10' },
+                    { label: 'Urgent', count: data.urgentCases },
+                    { label: 'High', count: data.highPriority },
+                    { label: 'Medium', count: data.mediumPriority },
+                    { label: 'Low', count: data.lowPriority },
                   ].map((p, i) => (
-                    <div key={i} className={`flex items-center justify-between p-3 ${p.bg} rounded-lg border border-[#BBE1FA]/50`}>
+                    <div key={i} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#BBE1FA]/50">
                       <span className="text-sm text-[#6B7280]">{p.label}</span>
-                      <span className={`font-semibold ${p.color}`}>{p.count}</span>
+                      <span className="font-semibold text-[#1B262C]">{p.count}</span>
                     </div>
                   ))}
                 </div>
@@ -946,11 +944,11 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
   // ============================================
   return (
     <div className="bg-white rounded-2xl border border-[#BBE1FA] shadow-sm p-6 hover:shadow-md transition-shadow">
-      {/* Header */}
+      {/* Header - UPDATED TO MATCH THEME */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-2xl font-bold text-[#1B262C] flex items-center gap-3">
-            <span className="gradient-accent p-2 rounded-xl text-white">
+            <span className="bg-gradient-to-r from-[#0F4C75] to-[#3282B8] p-2 rounded-xl text-white">
               <FaChartBar className="text-white" />
             </span>
             Reports & Analytics
@@ -960,47 +958,47 @@ ${Object.entries(data.caseTypes).map(([key, val]) => `  │  ${key.padEnd(30)}: 
         <div className="flex items-center gap-2 flex-wrap">
           <button 
             onClick={handleRefresh} 
-            className="flex items-center gap-2 px-4 py-2 bg-[#F0F4F8] text-[#1B262C] border border-[#BBE1FA] rounded-xl hover:bg-[#BBE1FA]/50 transition-all font-medium text-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] text-[#1B262C] border border-[#BBE1FA] rounded-xl hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all font-medium text-sm"
           >
-            <FaClock className="text-sm" /> Refresh
+            <FaSync className="text-sm" /> Refresh
           </button>
           <button 
             onClick={handleExportPDF} 
-            className="flex items-center gap-2 px-4 py-2 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-xl hover:bg-[#3282B8]/20 transition-all font-medium text-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] text-[#0F4C75] border border-[#BBE1FA] rounded-xl hover:bg-[#3282B8]/10 hover:border-[#3282B8] transition-all font-medium text-sm"
           >
             <FaFilePdf /> PDF
           </button>
           <button 
             onClick={handleExportExcel} 
-            className="flex items-center gap-2 px-4 py-2 bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 rounded-xl hover:bg-[#22C55E]/20 transition-all font-medium text-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] text-[#22C55E] border border-[#BBE1FA] rounded-xl hover:bg-[#22C55E]/10 hover:border-[#22C55E] transition-all font-medium text-sm"
           >
             <FaFileExcel /> Excel
           </button>
           <button 
             onClick={handlePrintReport} 
-            className="flex items-center gap-2 px-4 py-2 bg-[#8B5CF6]/10 text-[#8B5CF6] border border-[#8B5CF6]/30 rounded-xl hover:bg-[#8B5CF6]/20 transition-all font-medium text-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-[#F8FAFC] text-[#8B5CF6] border border-[#BBE1FA] rounded-xl hover:bg-[#8B5CF6]/10 hover:border-[#8B5CF6] transition-all font-medium text-sm"
           >
             <FaPrint /> Print
           </button>
           <button 
             onClick={handleShareReport} 
-            className="flex items-center gap-2 px-4 py-2 bg-[#3282B8]/10 text-[#0F4C75] border border-[#3282B8]/30 rounded-xl hover:bg-[#3282B8]/20 transition-all font-medium text-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white border border-[#3282B8] rounded-xl hover:shadow-md transition-all font-medium text-sm"
           >
             <FaShareAlt /> Share
           </button>
         </div>
       </div>
 
-      {/* Report Type Tabs */}
-      <div className="flex flex-wrap gap-1 mb-6 p-1 bg-[#F0F4F8] rounded-xl border border-[#BBE1FA]">
+      {/* Report Type Tabs - UPDATED TO MATCH THEME */}
+      <div className="flex flex-wrap gap-1 mb-6 p-1 bg-[#F8FAFC] rounded-xl border border-[#BBE1FA]">
         {reportTypes.map((type) => (
           <button
             key={type.id}
             onClick={() => setReportType(type.id)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all duration-200 text-sm flex-1 min-w-[100px] justify-center ${
               reportType === type.id
-                ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
-                : `text-[#6B7280] hover:text-[#1B262C] hover:bg-[#3282B8]/10 ${type.color}`
+                ? 'bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white shadow-lg shadow-[#0F4C75]/25'
+                : 'text-[#6B7280] hover:text-[#1B262C] hover:bg-[#3282B8]/10'
             }`}
           >
             <type.icon className="text-sm" />

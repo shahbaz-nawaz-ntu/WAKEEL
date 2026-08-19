@@ -1,5 +1,6 @@
-// src/pages/Dashboard.jsx
+// src/pages/Dashboard.jsx - COMPLETE WITH WELCOME MODAL
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useCases } from '../hooks/useCases';
 import { useClients } from '../hooks/useClients';
 import { useEvents } from '../hooks/useEvents';
@@ -42,7 +43,8 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaFileAlt,
-  FaInfoCircle
+  FaInfoCircle,
+  FaArrowLeft
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
@@ -50,6 +52,8 @@ const Dashboard = () => {
   // ============================================
   // HOOKS
   // ============================================
+  const location = useLocation();
+
   const {
     cases,
     loading: casesLoading,
@@ -138,6 +142,107 @@ const Dashboard = () => {
   const [deleteReferenceModal, setDeleteReferenceModal] = useState({ isOpen: false, reference: null });
 
   const [modalKey, setModalKey] = useState(0);
+
+  // ============================================
+  // WELCOME MODAL STATE
+  // ============================================
+
+
+  // ============================================
+  // ✅ SHOW WELCOME MODAL ON FIRST LOAD
+  // ============================================
+
+  // ============================================
+  // ✅ CHECK FOR RETURN FROM CLIENTS/ASSOCIATES
+  // ============================================
+  useEffect(() => {
+    // Check if we should open Add Case modal from location state
+    if (location.state?.openAddCase) {
+      console.log('🔍 Opening Add Case modal from location state');
+      setIsAddModalOpen(true);
+      // Clear the state so it doesn't reopen on refresh
+      window.history.replaceState({}, document.title);
+    }
+    
+    // Also check sessionStorage for pending data
+    const returnTo = sessionStorage.getItem('returnTo');
+    if (returnTo === 'add-case-modal') {
+      const pendingClient = sessionStorage.getItem('pendingClientName');
+      const pendingAssociate = sessionStorage.getItem('pendingAssociateName');
+      
+      console.log('🔍 Checking pending data:', { pendingClient, pendingAssociate });
+      
+      if (pendingClient || pendingAssociate) {
+        console.log('🔍 Opening Add Case modal from sessionStorage');
+        setIsAddModalOpen(true);
+      }
+    }
+  }, [location]);
+
+  // ============================================
+  // ✅ HANDLE PAGE PARAMETER FROM URL - FIXED
+  // ============================================
+  useEffect(() => {
+    // Check for page parameter in URL
+    const params = new URLSearchParams(location.search);
+    const page = params.get('page');
+    
+    console.log('🔍 Page parameter from URL:', page);
+    
+    if (page === 'clients') {
+      console.log('📄 Switching to Clients page');
+      setActivePage('clients');
+      // Clear the URL parameter after switching
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (page === 'associates') {
+      console.log('📄 Switching to Associates page');
+      setActivePage('associates');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (page === 'cases') {
+      setActivePage('cases');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (page === 'calendar') {
+      setActivePage('calendar');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (page === 'reports') {
+      setActivePage('reports');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [location]);
+
+  // ============================================
+  // ✅ HANDLE ADD MODAL OPEN - Check for pending data
+  // ============================================
+  const handleAddModalOpen = () => {
+    console.log('🔍 Opening Add Case modal');
+    setIsAddModalOpen(true);
+    
+    // Check for pending client
+    const pendingClient = sessionStorage.getItem('pendingClientName');
+    if (pendingClient) {
+      const matchingClient = clients.find(c => 
+        c.name?.toLowerCase() === pendingClient.toLowerCase() ||
+        c.email?.toLowerCase() === pendingClient.toLowerCase()
+      );
+      if (matchingClient) {
+        console.log('✅ Client found:', matchingClient.name);
+        toast.success(`✅ Client "${matchingClient.name}" found!`);
+      }
+    }
+    
+    // Check for pending associate
+    const pendingAssociate = sessionStorage.getItem('pendingAssociateName');
+    if (pendingAssociate) {
+      const matchingAssociate = window.__associates?.find(a => 
+        a.name?.toLowerCase() === pendingAssociate.toLowerCase() ||
+        a.email?.toLowerCase() === pendingAssociate.toLowerCase()
+      );
+      if (matchingAssociate) {
+        console.log('✅ Associate found:', matchingAssociate.name);
+        toast.success(`✅ Associate "${matchingAssociate.name}" found!`);
+      }
+    }
+  };
 
   // ============================================
   // DEPARTMENT LIST
@@ -1602,6 +1707,7 @@ const Dashboard = () => {
             onAddClient={handleAddClient}
             onEditClient={handleEditClient}
             onDeleteClient={handleDeleteClient}
+            cases={cases}
           />
         );
       
@@ -1649,7 +1755,9 @@ const Dashboard = () => {
       <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-gradient-to-r from-[#1B262C] via-[#0F4C75] to-[#3282B8]"></div>
       
       <Header 
-        onAddClick={() => setIsAddModalOpen(true)}
+        onAddClick={() => {
+          handleAddModalOpen();
+        }}
         stats={stats}
         cases={cases}
         onNavigate={handleNavigate}
@@ -1675,7 +1783,19 @@ const Dashboard = () => {
 
       <Footer stats={stats} onNavigate={handleNavigate} />
 
-      <AddCaseModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onAdd={addCase} />
+      <AddCaseModal 
+        isOpen={isAddModalOpen} 
+        onClose={() => {
+          setIsAddModalOpen(false);
+          // Clear pending session data when modal is closed
+          sessionStorage.removeItem('pendingClientName');
+          sessionStorage.removeItem('pendingAssociateName');
+          sessionStorage.removeItem('returnTo');
+        }} 
+        onAdd={addCase}
+        clients={clients}
+        associates={window.__associates || []}
+      />
 
       <EditCaseModal
         isOpen={isEditModalOpen}
@@ -1735,6 +1855,9 @@ const Dashboard = () => {
         onClose={handleCloseDeleteReferenceModal}
         onConfirm={handleConfirmDeleteReference}
       />
+
+      {/* ===== WELCOME MODAL ===== */}
+      
     </div>
   );
 };

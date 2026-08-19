@@ -1,318 +1,434 @@
-// frontend/src/pages/Login.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { 
-  FaEnvelope, 
-  FaLock, 
-  FaSpinner, 
-  FaEye, 
+import {
+  FaArrowLeft,
+  FaArrowRight,
+  FaCheckCircle,
+  FaEnvelope,
+  FaEye,
   FaEyeSlash,
-  FaArrowRight
+  FaLock,
+  FaShieldAlt,
+  FaSpinner,
+  FaTimesCircle,
 } from 'react-icons/fa';
 import { GiScales } from 'react-icons/gi';
 
-const LAWYER_IMAGE = "/images/lawyer.png";
+const LAWYER_IMAGE =
+  'https://images.unsplash.com/photo-1607778102165-6a418ee9adf2?q=80&w=1600&auto=format&fit=crop';
 
 const Login = () => {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+
   const [isLoading, setIsLoading] = useState(false);
+  const [isResetLoading, setIsResetLoading] = useState(false);
+
   const [error, setError] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetMessage, setResetMessage] = useState('');
-  const [isResetLoading, setIsResetLoading] = useState(false);
-  const { login } = useAuth();
 
-  // Handle social login callback
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    const userData = params.get('user');
+    const token =
+      localStorage.getItem('auth_token') || localStorage.getItem('token');
+    const user = localStorage.getItem('user');
 
-    if (token && userData) {
-      try {
-        const user = JSON.parse(decodeURIComponent(userData));
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(user));
-        window.location.href = '/dashboard';
-      } catch (err) {
-        console.error('Social login error:', err);
-      }
-    }
-  }, []);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError('');
-
-    if (!email || !password) {
-      setError('Please enter both email and password');
-      setIsLoading(false);
+    if (token && user) {
+      navigate('/dashboard', { replace: true });
       return;
     }
 
-    const result = await login(email, password);
-    
-    if (result.success) {
-      if (rememberMe) {
-        localStorage.setItem('remembered_email', email);
-      } else {
-        localStorage.removeItem('remembered_email');
-      }
-      window.location.href = '/dashboard';
-    } else {
-      setError(result.error || 'Invalid email or password');
-    }
-    setIsLoading(false);
-  };
+    const rememberedEmail = localStorage.getItem('remembered_email');
 
-  const handleForgotPassword = async (e) => {
-    e.preventDefault();
-    if (!resetEmail) {
-      setError('Please enter your email address');
-      return;
+    if (rememberedEmail) {
+      setEmail(rememberedEmail);
+      setRememberMe(true);
     }
-    
-    setIsResetLoading(true);
+  }, [navigate]);
+
+  const clearMessages = () => {
     setError('');
     setResetMessage('');
-    
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    clearMessages();
+
+    if (!email.trim() || !password.trim()) {
+      setError('Please enter your email address and password.');
+      return;
+    }
+
+    setIsLoading(true);
+
     try {
-      const response = await fetch('https://2a95-2400-adc7-2918-d000-8cfe-551d-492d-ed50.ngrok-free.app/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: resetEmail }),
-      });
-      
+      const result = await login(email.trim(), password);
+
+      if (result?.success) {
+        const userData = result.user || result.data || {};
+
+        localStorage.setItem('user', JSON.stringify(userData));
+        sessionStorage.setItem('user', JSON.stringify(userData));
+
+        if (result.token) {
+          localStorage.setItem('auth_token', result.token);
+          localStorage.setItem('token', result.token);
+          sessionStorage.setItem('auth_token', result.token);
+        }
+
+        if (rememberMe) {
+          localStorage.setItem('remembered_email', email.trim());
+        } else {
+          localStorage.removeItem('remembered_email');
+        }
+
+        const role = (
+          userData?.role ||
+          userData?.userType ||
+          userData?.type ||
+          ''
+        ).toLowerCase();
+
+        const redirectPath =
+          role === 'admin' || role === 'administrator'
+            ? '/dashboard'
+            : '/associate-dashboard';
+
+        sessionStorage.setItem('justLoggedIn', 'true');
+        sessionStorage.removeItem('welcomeShown');
+        sessionStorage.setItem('redirectPath', redirectPath);
+
+        navigate(redirectPath, { replace: true });
+      } else {
+        setError(result?.error || 'Invalid email address or password.');
+      }
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('Unable to connect to the server. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (event) => {
+    event.preventDefault();
+    clearMessages();
+
+    if (!resetEmail.trim()) {
+      setError('Please enter your email address.');
+      return;
+    }
+
+    setIsResetLoading(true);
+
+    try {
+      const response = await fetch(
+        'https://2a95-2400-adc7-2918-d000-8cfe-551d-492d-ed50.ngrok-free.app/api/auth/forgot-password',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: resetEmail.trim() }),
+        }
+      );
+
       const data = await response.json();
+
       if (data.success) {
-        setResetMessage('✅ Password reset link sent!');
+        setResetMessage(
+          'If an account exists for this email, a reset link has been sent.'
+        );
+
         setTimeout(() => {
           setShowForgotPassword(false);
           setResetMessage('');
           setResetEmail('');
         }, 3000);
       } else {
-        setError(data.error || 'Failed to send reset link');
+        setError(data.error || 'Unable to send the password reset link.');
       }
     } catch (err) {
-      setError('Network error. Please try again.');
+      console.error('Password reset error:', err);
+      setError('Unable to connect to the server. Please try again.');
+    } finally {
+      setIsResetLoading(false);
     }
-    setIsResetLoading(false);
+  };
+
+  const openForgotPassword = () => {
+    clearMessages();
+    setResetEmail(email);
+    setShowForgotPassword(true);
+  };
+
+  const backToLogin = () => {
+    clearMessages();
+    setShowForgotPassword(false);
   };
 
   return (
-    <div className="min-h-screen w-full relative flex items-center justify-center p-4">
-      {/* Background */}
-      <div className="absolute inset-0 w-full h-full">
-        <img 
-          src={LAWYER_IMAGE}
-          alt="Background" 
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-black/60 via-black/40 to-black/60"></div>
-      </div>
+    <main className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-[#06111d] p-3 sm:p-5">
+      {/* Full-screen background */}
+      <img
+        src={LAWYER_IMAGE}
+        alt="Courtroom interior"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
 
-      {/* Login Card */}
-      <div className="relative z-10 w-full max-w-[400px]">
-        <div className="bg-white/10 backdrop-blur-xl rounded-3xl shadow-2xl p-6 border border-white/20">
-          
-          {/* Logo */}
-          <div className="flex items-center justify-center gap-2.5 mb-5">
-            <div className="p-2 bg-white/20 backdrop-blur-sm rounded-xl border border-white/30">
-              <GiScales className="text-white text-lg" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-tight">
-                Juris<span className="text-[#BBE1FA]">Flow</span>
-              </h1>
-              <p className="text-[9px] text-white/50 font-semibold tracking-[0.15em] uppercase text-center">
-                Legal Case Management
-              </p>
-            </div>
+      {/* Darken background for readable content */}
+      <div className="absolute inset-0 bg-[#06111d]/75" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#06111d]/90 via-[#103c5d]/55 to-[#06111d]/90" />
+
+      {/* Minimal decorative light effects */}
+      <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-[#3282b8]/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 h-64 w-64 rounded-full bg-[#bbe1fa]/10 blur-3xl" />
+
+      <section className="relative z-10 w-full max-w-[405px] rounded-[26px] border border-white/15 bg-[#0a1a2b]/75 px-6 py-6 shadow-[0_24px_80px_rgba(0,0,0,0.5)] backdrop-blur-2xl sm:px-8 sm:py-7">
+        {/* Logo */}
+        <header className="mb-5 flex items-center justify-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#bbe1fa]/25 bg-[#3282b8]/20 shadow-lg shadow-[#071827]/30">
+            <GiScales className="text-lg text-[#bbe1fa]" />
           </div>
 
-          {/* Welcome */}
-          <div className="text-center mb-5">
-            <h2 className="text-xl font-bold text-white">Welcome Back</h2>
-            <p className="text-white/50 text-xs mt-1">Sign in to your account</p>
-          </div>
+          <div>
+            <h1 className="text-xl font-bold leading-none tracking-tight text-white">
+              Juris<span className="text-[#bbe1fa]">Flow</span>
+            </h1>
 
-          {/* Error/Success Messages */}
-          {error && (
-            <div className="bg-red-500/20 backdrop-blur-sm border border-red-500/30 text-white px-3 py-2.5 rounded-xl text-xs mb-3 flex items-start gap-2">
-              <span className="text-base flex-shrink-0">⚠️</span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {resetMessage && (
-            <div className="bg-green-500/20 backdrop-blur-sm border border-green-500/30 text-white px-3 py-2.5 rounded-xl text-xs mb-3 flex items-start gap-2">
-              <span className="text-base flex-shrink-0">✅</span>
-              <span>{resetMessage}</span>
-            </div>
-          )}
-
-          {!showForgotPassword ? (
-            <>
-              <form onSubmit={handleSubmit} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-white/70 mb-1">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FaEnvelope className="text-white/40 text-xs" />
-                    </div>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl text-white placeholder:text-white/30 text-sm focus:border-[#BBE1FA] focus:ring-2 focus:ring-[#BBE1FA]/20 focus:outline-none transition-all"
-                      placeholder="Enter your email"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-white/70">
-                      Password
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowForgotPassword(true)}
-                      className="text-[10px] text-[#BBE1FA] hover:text-white transition-colors font-medium"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <FaLock className="text-white/40 text-xs" />
-                    </div>
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full pl-9 pr-10 py-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl text-white placeholder:text-white/30 text-sm focus:border-[#BBE1FA] focus:ring-2 focus:ring-[#BBE1FA]/20 focus:outline-none transition-all"
-                      placeholder="Enter your password"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-white/40 hover:text-white transition-colors"
-                    >
-                      {showPassword ? <FaEyeSlash className="text-xs" /> : <FaEye className="text-xs" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded border-white/30 bg-white/10 text-[#BBE1FA] focus:ring-[#BBE1FA]/30 focus:ring-2 focus:outline-none transition-all"
-                    />
-                    <span className="text-xs text-white/60">Remember me</span>
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white py-2.5 rounded-xl font-semibold hover:shadow-lg hover:shadow-[#0F4C75]/25 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-2"
-                >
-                  {isLoading ? (
-                    <>
-                      <FaSpinner className="animate-spin" />
-                      Signing in...
-                    </>
-                  ) : (
-                    <>
-                      Sign In
-                      <FaArrowRight className="text-xs" />
-                    </>
-                  )}
-                </button>
-              </form>
-            </>
-          ) : (
-            <form onSubmit={handleForgotPassword} className="space-y-3">
-              <div className="text-center mb-3">
-                <h3 className="text-lg font-semibold text-white">Reset Password</h3>
-                <p className="text-xs text-white/50">Enter your email to receive a reset link</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/70 mb-1">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <FaEnvelope className="text-white/40 text-xs" />
-                  </div>
-                  <input
-                    type="email"
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl text-white placeholder:text-white/30 text-sm focus:border-[#BBE1FA] focus:ring-2 focus:ring-[#BBE1FA]/20 focus:outline-none transition-all"
-                    placeholder="Enter your email"
-                    required
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isResetLoading}
-                className="w-full bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white py-2.5 rounded-xl font-semibold hover:shadow-lg hover:shadow-[#0F4C75]/25 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-              >
-                {isResetLoading ? (
-                  <>
-                    <FaSpinner className="animate-spin inline mr-2" />
-                    Sending...
-                  </>
-                ) : (
-                  'Send Reset Link'
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForgotPassword(false);
-                  setError('');
-                  setResetEmail('');
-                }}
-                className="w-full text-xs text-white/50 hover:text-white transition-colors text-center"
-              >
-                ← Back to Sign In
-              </button>
-            </form>
-          )}
-
-          {/* ============================================
-              ✅ CREATE ACCOUNT LINK REMOVED
-          ============================================ */}
-
-          {/* Footer */}
-          <div className="mt-4 text-center">
-            <p className="text-[9px] text-white/20">
-              © {new Date().getFullYear()} JurisFlow. All rights reserved.
+            <p className="mt-1 text-[8px] font-semibold uppercase tracking-[0.19em] text-white/45">
+              Legal Case Management
             </p>
           </div>
+        </header>
+
+        {/* Page heading */}
+        <div className="mb-5 text-center">
+          <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06]">
+            {showForgotPassword ? (
+              <FaLock className="text-xs text-[#bbe1fa]" />
+            ) : (
+              <FaShieldAlt className="text-xs text-[#bbe1fa]" />
+            )}
+          </div>
+
+          <h2 className="text-xl font-semibold tracking-tight text-white">
+            {showForgotPassword ? 'Reset password' : 'Welcome back'}
+          </h2>
+
+          <p className="mt-1 text-xs leading-5 text-white/50">
+            {showForgotPassword
+              ? 'Enter your email to receive a secure reset link.'
+              : 'Sign in to access your legal workspace.'}
+          </p>
         </div>
-      </div>
-    </div>
+
+        {/* Feedback messages */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-3 flex items-start gap-2 rounded-xl border border-red-300/20 bg-red-400/10 px-3 py-2 text-[11px] leading-4 text-red-100"
+          >
+            <FaTimesCircle className="mt-0.5 flex-shrink-0 text-red-300" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {resetMessage && (
+          <div
+            role="status"
+            className="mb-3 flex items-start gap-2 rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-[11px] leading-4 text-emerald-100"
+          >
+            <FaCheckCircle className="mt-0.5 flex-shrink-0 text-emerald-300" />
+            <span>{resetMessage}</span>
+          </div>
+        )}
+
+        {!showForgotPassword ? (
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-[11px] font-medium text-white/70"
+              >
+                Email address
+              </label>
+
+              <div className="group relative">
+                <FaEnvelope className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-white/35 transition-colors group-focus-within:text-[#bbe1fa]" />
+
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setError('');
+                  }}
+                  placeholder="you@company.com"
+                  required
+                  className="h-11 w-full rounded-xl border border-white/15 bg-white/[0.07] pl-9 pr-3 text-xs text-white outline-none transition-all placeholder:text-white/25 hover:border-white/25 focus:border-[#bbe1fa]/70 focus:bg-white/[0.11] focus:ring-4 focus:ring-[#bbe1fa]/10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="password"
+                  className="text-[11px] font-medium text-white/70"
+                >
+                  Password
+                </label>
+
+                <button
+                  type="button"
+                  onClick={openForgotPassword}
+                  className="text-[10px] font-medium text-[#bbe1fa] transition-colors hover:text-white"
+                >
+                  Forgot password?
+                </button>
+              </div>
+
+              <div className="group relative">
+                <FaLock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-white/35 transition-colors group-focus-within:text-[#bbe1fa]" />
+
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError('');
+                  }}
+                  placeholder="Enter your password"
+                  required
+                  className="h-11 w-full rounded-xl border border-white/15 bg-white/[0.07] pl-9 pr-10 text-xs text-white outline-none transition-all placeholder:text-white/25 hover:border-white/25 focus:border-[#bbe1fa]/70 focus:bg-white/[0.11] focus:ring-4 focus:ring-[#bbe1fa]/10"
+                />
+
+                <button
+                  type="button"
+                  aria-label={
+                    showPassword ? 'Hide password' : 'Show password'
+                  }
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-white/35 transition-colors hover:text-white"
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+                className="h-3.5 w-3.5 rounded border-white/25 bg-white/10 accent-[#3282b8] focus:ring-[#bbe1fa]/30"
+              />
+
+              <span className="text-[11px] text-white/55">
+                Remember me on this device
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0f4c75] to-[#3282b8] text-xs font-semibold text-white shadow-lg shadow-[#0f4c75]/25 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#3282b8]/25 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isLoading ? (
+                <>
+                  <FaSpinner className="animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign in securely
+                  <FaArrowRight className="text-[10px] transition-transform group-hover:translate-x-1" />
+                </>
+              )}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleForgotPassword} className="space-y-3.5">
+            <div>
+              <label
+                htmlFor="resetEmail"
+                className="mb-1.5 block text-[11px] font-medium text-white/70"
+              >
+                Email address
+              </label>
+
+              <div className="group relative">
+                <FaEnvelope className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-white/35 transition-colors group-focus-within:text-[#bbe1fa]" />
+
+                <input
+                  id="resetEmail"
+                  name="resetEmail"
+                  type="email"
+                  autoComplete="email"
+                  value={resetEmail}
+                  onChange={(event) => {
+                    setResetEmail(event.target.value);
+                    setError('');
+                  }}
+                  placeholder="you@company.com"
+                  required
+                  className="h-11 w-full rounded-xl border border-white/15 bg-white/[0.07] pl-9 pr-3 text-xs text-white outline-none transition-all placeholder:text-white/25 hover:border-white/25 focus:border-[#bbe1fa]/70 focus:bg-white/[0.11] focus:ring-4 focus:ring-[#bbe1fa]/10"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isResetLoading}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0f4c75] to-[#3282b8] text-xs font-semibold text-white shadow-lg shadow-[#0f4c75]/25 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#3282b8]/25 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isResetLoading ? (
+                <>
+                  <FaSpinner className="animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                'Send reset link'
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={backToLogin}
+              className="flex w-full items-center justify-center gap-2 text-[11px] text-white/50 transition-colors hover:text-white"
+            >
+              <FaArrowLeft className="text-[9px]" />
+              Back to sign in
+            </button>
+          </form>
+        )}
+
+        <div className="mt-5 flex items-center justify-center gap-1.5 text-center text-[9px] text-white/35">
+          <FaShieldAlt className="text-[#bbe1fa]/70" />
+          Authorized access only · Secure legal workspace
+        </div>
+
+        <p className="mt-3 text-center text-[8px] text-white/20">
+          © {new Date().getFullYear()} JurisFlow. All rights reserved.
+        </p>
+      </section>
+    </main>
   );
 };
 

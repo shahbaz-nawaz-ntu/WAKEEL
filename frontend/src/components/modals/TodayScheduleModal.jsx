@@ -12,7 +12,18 @@ import {
   FaPlusCircle,
   FaSync,
   FaUser,
-  FaBuilding
+  FaBuilding,
+  FaFileAlt,
+  FaGavel,
+  FaCalendarAlt,
+  FaClock,
+  FaUserTie,
+  FaMapMarkerAlt,
+  FaInfoCircle,
+  FaPrint,
+  FaDownload,
+  FaShare,
+  FaList
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
@@ -23,6 +34,12 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [localCases, setLocalCases] = useState([]);
+  const [isViewingAll, setIsViewingAll] = useState(false);
+
+  // State for inline hearing date editing
+  const [editingCaseId, setEditingCaseId] = useState(null);
+  const [hearingDate, setHearingDate] = useState('');
+  const [isSavingHearing, setIsSavingHearing] = useState(false);
 
   const [showAddHearingForm, setShowAddHearingForm] = useState(null);
   const [hearingData, setHearingData] = useState({
@@ -183,7 +200,7 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
   };
 
   // ============================================
-  // View case
+  // View case - Opens Full Case Report
   // ============================================
   const handleViewCase = (caseItem) => {
     if (!caseItem) {
@@ -200,7 +217,94 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
   };
 
   // ============================================
-  // Add hearing panel
+  // View All Cases
+  // ============================================
+  const handleViewAllCases = () => {
+    setIsViewingAll(true);
+    if (todayCases.length > 0) {
+      setViewingCase({ 
+        ...todayCases[0], 
+        _isAllCases: true,
+        totalCases: todayCases.length,
+        allCases: todayCases 
+      });
+      setIsReportOpen(true);
+    } else {
+      toast.error('No cases to view');
+    }
+  };
+
+  // ============================================
+  // OPEN HEARING DATE PICKER (Inline)
+  // ============================================
+  const openHearingPicker = (caseItem, e) => {
+    e.stopPropagation(); // Prevent row click from triggering
+    const caseId = caseItem._id || caseItem.id;
+    
+    // Close any other open pickers
+    if (editingCaseId === caseId) {
+      setEditingCaseId(null);
+      setHearingDate('');
+    } else {
+      setEditingCaseId(caseId);
+      // Set default date to tomorrow (since today is already scheduled)
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      setHearingDate(tomorrow.toISOString().split('T')[0]);
+    }
+  };
+
+  // ============================================
+  // SAVE HEARING DATE (Inline)
+  // ============================================
+  const handleSaveHearingInline = async (caseItem) => {
+    if (!hearingDate) {
+      toast.error('Please select a hearing date');
+      return;
+    }
+
+    setIsSavingHearing(true);
+    const caseId = caseItem._id || caseItem.id;
+
+    try {
+      const updateData = {
+        nextDateOfHearing: hearingDate,
+        nextHearing: hearingDate,
+        nexthearing: hearingDate,
+        updatedAt: new Date().toISOString()
+      };
+
+      const response = await api.patch(`/cases/${caseId}`, updateData);
+
+      if (response && response.success === true) {
+        toast.success('✅ Next hearing date added successfully!');
+
+        const updatedCase = response.data || response;
+
+        setLocalCases(prev =>
+          prev.map(c => (c._id === caseId || c.id === caseId) ? { ...c, ...updatedCase } : c)
+        );
+
+        if (onRefresh) {
+          await refreshData();
+        }
+
+        // Close the editing mode
+        setEditingCaseId(null);
+        setHearingDate('');
+      } else {
+        toast.error(response?.error || 'Failed to add hearing date');
+      }
+    } catch (error) {
+      console.error('❌ Error saving hearing:', error);
+      toast.error('Failed to add hearing date. Please try again.');
+    } finally {
+      setIsSavingHearing(false);
+    }
+  };
+
+  // ============================================
+  // Add hearing panel (Original - kept for compatibility)
   // ============================================
   const toggleAddHearingForm = (caseItem) => {
     const caseId = caseItem._id || caseItem.id;
@@ -214,7 +318,7 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
   };
 
   // ============================================
-  // Save hearing
+  // Save hearing (Original - kept for compatibility)
   // ============================================
   const handleSaveHearing = async (caseItem) => {
     const caseId = caseItem._id || caseItem.id;
@@ -327,6 +431,240 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
   };
 
   // ============================================
+  // Case Report Helper - Shows all fields
+  // ============================================
+  const renderCaseReport = (caseItem) => {
+    if (!caseItem) return null;
+    
+    // Check if this is the "view all" case
+    if (caseItem._isAllCases) {
+      return (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          {/* Report Header */}
+          <div className="bg-gray-50 border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <FaList className="text-gray-600 text-xl" />
+                <div>
+                  <h4 className="text-gray-800 font-semibold">All Today's Cases</h4>
+                  <p className="text-gray-500 text-sm">{caseItem.totalCases} cases scheduled for today</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-all">
+                  <FaPrint size={16} />
+                </button>
+                <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-all">
+                  <FaDownload size={16} />
+                </button>
+                <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-all">
+                  <FaShare size={16} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Report Body - Table format like the image */}
+          <div className="p-0 overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Case No.</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Title of Case</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Plaintiff VS Defendant</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Court Name</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Nature of Case</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Next Hearing</th>
+                </tr>
+              </thead>
+              <tbody>
+                {caseItem.allCases.map((c, index) => (
+                  <tr 
+                    key={index} 
+                    className={`border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}
+                    onClick={() => {
+                      setIsReportOpen(false);
+                      setTimeout(() => handleViewCase(c), 300);
+                    }}
+                  >
+                    <td className="px-4 py-3 text-sm text-gray-700">#{c.caseNumber || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{c.caseTitle || c.title || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">
+                      {c.plaintiff || 'N/A'} VS {c.defendant || 'N/A'}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{getCourtName(c)}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{getNatureOfCase(c)}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">
+                      <div className="w-20 h-7 border border-gray-300 rounded bg-white"></div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // Regular single case view - Keeping existing design
+    return (
+      <div className="bg-white rounded-xl border border-[#BBE1FA]/40 overflow-hidden">
+        {/* Report Header */}
+        <div className="bg-gradient-to-r from-[#0F4C75] to-[#3282B8] px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <FaFileAlt className="text-white text-xl" />
+              <div>
+                <h4 className="text-white font-bold">Case Report</h4>
+                <p className="text-white/70 text-sm">#{caseItem.caseNumber || 'N/A'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="p-2 text-white/70 hover:text-white hover:bg-white/20 rounded-lg transition-all">
+                <FaPrint size={16} />
+              </button>
+              <button className="p-2 text-white/70 hover:text-white hover:bg-white/20 rounded-lg transition-all">
+                <FaDownload size={16} />
+              </button>
+              <button className="p-2 text-white/70 hover:text-white hover:bg-white/20 rounded-lg transition-all">
+                <FaShare size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Report Body */}
+        <div className="p-6 space-y-4">
+          {/* Case Title */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold">Case Title</p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{getCaseTitle(caseItem)}</p>
+            </div>
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold">Case Number</p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">#{caseItem.caseNumber || 'N/A'}</p>
+            </div>
+          </div>
+
+          {/* Plaintiff & Defendant */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaUser className="text-[#0F4C75] text-xs" /> Plaintiff
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{caseItem.plaintiff || 'N/A'}</p>
+            </div>
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaUser className="text-[#0F4C75] text-xs" /> Defendant
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{caseItem.defendant || 'N/A'}</p>
+            </div>
+          </div>
+
+          {/* Court & Nature */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaBuilding className="text-[#0F4C75] text-xs" /> Name of the Court
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{getCourtName(caseItem)}</p>
+            </div>
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaGavel className="text-[#0F4C75] text-xs" /> Nature of the Case
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{getNatureOfCase(caseItem)}</p>
+            </div>
+          </div>
+
+          {/* Division & District */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaMapMarkerAlt className="text-[#0F4C75] text-xs" /> Division
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{caseItem.division || 'N/A'}</p>
+            </div>
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaMapMarkerAlt className="text-[#0F4C75] text-xs" /> District
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">{caseItem.district || 'N/A'}</p>
+            </div>
+          </div>
+
+          {/* Law Officer */}
+          {(caseItem.lawOfficer || caseItem.assignedTo) && (
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaUserTie className="text-[#0F4C75] text-xs" /> Law Officer
+              </p>
+              <p className="text-sm font-medium text-[#1B262C] mt-1">
+                {caseItem.lawOfficer?.name || caseItem.assignedTo || 'N/A'}
+                {caseItem.lawOfficer?.designation && ` - ${caseItem.lawOfficer.designation}`}
+              </p>
+            </div>
+          )}
+
+          {/* Hearing Details */}
+          <div className="bg-gradient-to-r from-[#0F4C75]/5 to-[#3282B8]/5 rounded-lg p-4 border border-[#BBE1FA]/30">
+            <div className="flex items-center gap-2 mb-2">
+              <FaCalendarCheck className="text-[#0F4C75]" />
+              <p className="text-xs font-semibold text-[#1B262C] uppercase tracking-wider">Hearing Details</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold">Hearing Date</p>
+                <p className="text-sm font-medium text-[#1B262C] mt-0.5">
+                  {formatDate(caseItem.nextDateOfHearing || caseItem.nextHearing || caseItem.nexthearing) || 'Not scheduled'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold">Status</p>
+                <p className="text-sm font-medium text-[#1B262C] mt-0.5">{caseItem.status || 'N/A'}</p>
+              </div>
+              {(caseItem.hearingNotes || caseItem.remarks) && (
+                <div className="col-span-2">
+                  <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold">Notes</p>
+                  <p className="text-sm text-[#1B262C] mt-0.5">{caseItem.hearingNotes || caseItem.remarks}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Documents */}
+          {(caseItem.copyOfSummon || caseItem.copyOfPlaint || caseItem.relevantDepartmentalRecord) && (
+            <div className="bg-[#F8FAFC] rounded-lg p-3 border border-[#BBE1FA]/30">
+              <p className="text-[10px] text-[#6B7280] uppercase tracking-wider font-semibold flex items-center gap-1">
+                <FaFileAlt className="text-[#0F4C75] text-xs" /> Documents
+              </p>
+              <div className="flex flex-wrap gap-2 mt-1">
+                {caseItem.copyOfSummon && (
+                  <span className="text-xs px-2 py-0.5 bg-red-50 text-red-600 rounded-full border border-red-200">
+                    Summon
+                  </span>
+                )}
+                {caseItem.copyOfPlaint && (
+                  <span className="text-xs px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full border border-blue-200">
+                    Plaint
+                  </span>
+                )}
+                {caseItem.relevantDepartmentalRecord && (
+                  <span className="text-xs px-2 py-0.5 bg-green-50 text-green-600 rounded-full border border-green-200">
+                    Departmental Record
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================
   // Loading state
   // ============================================
   if (isLoading && localCases.length === 0) {
@@ -387,6 +725,16 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
               </div>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
+              {/* View All Cases Button */}
+              {todayCases.length > 0 && (
+                <button
+                  onClick={handleViewAllCases}
+                  className="px-3 py-1.5 text-xs font-medium bg-white/20 hover:bg-white/30 text-white rounded-lg transition-all flex items-center gap-1.5"
+                >
+                  <FaList className="text-[12px]" />
+                  View All ({todayCases.length})
+                </button>
+              )}
               <button
                 onClick={handleManualRefresh}
                 disabled={isLoading}
@@ -420,7 +768,7 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
               )}
             </div>
 
-            {/* Cases List View */}
+            {/* Cases List View - WITH CLICKABLE EMPTY BOXES */}
             {todayCases.length > 0 ? (
               <div className="border border-[#BBE1FA]/40 rounded-xl overflow-hidden">
                 <div className="max-h-[65vh] overflow-y-auto scrollbar-hide">
@@ -432,21 +780,20 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
                         <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider min-w-[160px]">Plaintiff VS Defendant</th>
                         <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">Court Name</th>
                         <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">Nature of Case</th>
-                        <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">Hearing Date</th>
-                        <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
+                        <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">Next Hearing</th>
                       </tr>
                     </thead>
                     <tbody>
                       {todayCases.map((caseItem, idx) => {
                         const caseId = caseItem._id || caseItem.id;
-                        const showForm = showAddHearingForm === caseId;
                         const hasExistingHearing = hasNextHearing(caseItem);
-                        const hearingHeading = getHearingHeading(caseItem);
+                        const isEditing = editingCaseId === caseId;
 
                         return (
                           <React.Fragment key={caseId}>
                             <tr
-                              className={`${idx % 2 === 0 ? 'bg-white' : 'bg-[#F8FAFC]'} border-b border-[#BBE1FA]/20 hover:bg-[#3282B8]/5 transition-colors align-top`}
+                              className={`${idx % 2 === 0 ? 'bg-white' : 'bg-[#F8FAFC]'} border-b border-[#BBE1FA]/20 hover:bg-[#3282B8]/5 transition-colors align-top cursor-pointer`}
+                              onClick={() => handleViewCase(caseItem)}
                             >
                               {/* Case Number */}
                               <td className="px-3 py-3 text-xs font-semibold text-[#0F4C75] whitespace-nowrap">
@@ -479,136 +826,54 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
                                 {getNatureOfCase(caseItem)}
                               </td>
 
-                              {/* Date of Hearing */}
-                              <td className="px-3 py-3 text-xs whitespace-nowrap">
-                                {hasExistingHearing ? (
-                                  <div>
-                                    <span className="flex items-center gap-1.5">
-                                      <FaCalendarCheck className="text-[10px] text-[#0F4C75]" />
-                                      <span className="text-[#1B262C] font-medium">
-                                        {formatDate(caseItem.nextDateOfHearing || caseItem.nextHearing || caseItem.nexthearing)}
-                                      </span>
-                                    </span>
-                                    <span className="text-[9px] font-medium text-[#0F4C75] bg-[#3282B8]/10 px-1.5 py-0.5 rounded-full border border-[#3282B8]/30 mt-0.5 inline-block">
-                                      {hearingHeading}
-                                    </span>
+                              {/* Next Hearing - CLICKABLE EMPTY BOX */}
+                              <td className="px-3 py-3">
+                                {isEditing ? (
+                                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="date"
+                                      value={hearingDate}
+                                      onChange={(e) => setHearingDate(e.target.value)}
+                                      className="w-28 px-1.5 py-1 border border-[#BBE1FA] rounded text-xs focus:outline-none focus:ring-2 focus:ring-[#3282B8] focus:border-transparent bg-white"
+                                      min={new Date().toISOString().split('T')[0]}
+                                      autoFocus
+                                    />
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleSaveHearingInline(caseItem);
+                                      }}
+                                      disabled={isSavingHearing}
+                                      className="px-2 py-1 text-xs bg-[#0F4C75] text-white rounded hover:bg-[#3282B8] transition-all disabled:opacity-50 flex items-center gap-1"
+                                    >
+                                      {isSavingHearing ? (
+                                        <FaSpinner className="animate-spin text-[10px]" />
+                                      ) : (
+                                        <FaSave className="text-[10px]" />
+                                      )}
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingCaseId(null);
+                                        setHearingDate('');
+                                      }}
+                                      className="px-2 py-1 text-xs text-[#6B7280] hover:text-[#1B262C] transition-all"
+                                    >
+                                      Cancel
+                                    </button>
                                   </div>
                                 ) : (
-                                  <span className="text-[#9CA3AF] italic">Not scheduled</span>
-                                )}
-                                {getHearingNotes(caseItem) && (
-                                  <div className="text-[10px] text-[#6B7280] flex items-center gap-1 mt-0.5">
-                                    <FaStickyNote className="text-[9px] flex-shrink-0" />
-                                    <span className="truncate max-w-[140px]">{getHearingNotes(caseItem)}</span>
+                                  <div
+                                    className="w-20 h-7 border border-[#BBE1FA] rounded-lg bg-white/50 hover:border-[#0F4C75] hover:bg-[#F0F4F8] hover:shadow-md transition-all cursor-pointer flex items-center justify-center"
+                                    onClick={(e) => openHearingPicker(caseItem, e)}
+                                    title="Click to add hearing date"
+                                  >
+                                    <span className="text-[#BBE1FA] text-xs">+</span>
                                   </div>
                                 )}
-                              </td>
-
-                              {/* Actions */}
-                              <td className="px-3 py-3">
-                                <div className="flex items-center gap-1.5 justify-end">
-                                  <button
-                                    onClick={() => toggleAddHearingForm(caseItem)}
-                                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 text-[11px] font-medium whitespace-nowrap ${
-                                      showForm
-                                        ? 'bg-[#0F4C75] text-white shadow-sm'
-                                        : 'bg-[#F0F4F8] text-[#0F4C75] hover:bg-[#3282B8]/20'
-                                    }`}
-                                    title="Add New Hearing"
-                                  >
-                                    <FaPlusCircle className="text-[10px]" />
-                                    {showForm ? <FaChevronUp className="text-[9px]" /> : 'Add Hearing'}
-                                  </button>
-                                  <button
-                                    onClick={() => handleViewCase(caseItem)}
-                                    className="btn btn-primary btn-sm text-[11px] px-2.5 py-1 whitespace-nowrap"
-                                  >
-                                    <FaEye className="text-[10px]" /> View
-                                  </button>
-                                </div>
                               </td>
                             </tr>
-
-                            {/* Inline Add Hearing panel row */}
-                            {showForm && (
-                              <tr className={idx % 2 === 0 ? 'bg-white' : 'bg-[#F8FAFC]'}>
-                                <td colSpan={7} className="px-3 pb-3">
-                                  <div className="p-3 bg-[#F0F4F8] rounded-lg border border-[#BBE1FA]/40 animate-slide-down">
-                                    <div className="flex items-center gap-2 mb-2">
-                                      <div className="w-5 h-5 rounded-full bg-[#0F4C75]/10 flex items-center justify-center">
-                                        <FaCalendarCheck className="text-[10px] text-[#0F4C75]" />
-                                      </div>
-                                      <h5 className="text-xs font-semibold text-[#1B262C]">
-                                        Add Further Hearing — {caseItem.caseNumber || 'N/A'}
-                                      </h5>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                      <div>
-                                        <label className="text-[10px] font-medium text-[#6B7280] block mb-0.5">
-                                          Hearing Date <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                          type="date"
-                                          value={hearingData.nextDateOfHearing}
-                                          onChange={(e) => setHearingData(prev => ({
-                                            ...prev,
-                                            nextDateOfHearing: e.target.value
-                                          }))}
-                                          className="w-full px-2.5 py-1.5 border border-[#BBE1FA] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#3282B8] focus:border-transparent bg-white"
-                                          min={new Date().toISOString().split('T')[0]}
-                                          required
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="text-[10px] font-medium text-[#6B7280] block mb-0.5">
-                                          Additional Notes <span className="text-gray-400 font-normal">(optional)</span>
-                                        </label>
-                                        <input
-                                          type="text"
-                                          value={hearingData.hearingNotes}
-                                          onChange={(e) => setHearingData(prev => ({
-                                            ...prev,
-                                            hearingNotes: e.target.value
-                                          }))}
-                                          placeholder="e.g. Client requests adjournment"
-                                          className="w-full px-2.5 py-1.5 border border-[#BBE1FA] rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-[#3282B8] focus:border-transparent bg-white"
-                                        />
-                                      </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-2 justify-end mt-2 pt-2 border-t border-[#BBE1FA]/30">
-                                      <button
-                                        onClick={() => {
-                                          setShowAddHearingForm(null);
-                                          setHearingData({ nextDateOfHearing: '', hearingNotes: '' });
-                                        }}
-                                        className="px-3 py-1 text-xs text-[#6B7280] hover:text-[#1B262C] rounded-lg transition-all"
-                                      >
-                                        Cancel
-                                      </button>
-                                      <button
-                                        onClick={() => handleSaveHearing(caseItem)}
-                                        disabled={isSaving}
-                                        className="px-3 py-1 text-xs bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white rounded-lg hover:shadow-md transition-all disabled:opacity-50 flex items-center gap-1"
-                                      >
-                                        {isSaving ? (
-                                          <React.Fragment>
-                                            <FaSpinner className="animate-spin text-[10px]" />
-                                            Saving...
-                                          </React.Fragment>
-                                        ) : (
-                                          <React.Fragment>
-                                            <FaSave className="text-[10px]" />
-                                            Save Hearing
-                                          </React.Fragment>
-                                        )}
-                                      </button>
-                                    </div>
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
                           </React.Fragment>
                         );
                       })}
@@ -640,7 +905,7 @@ const TodayScheduleModal = ({ isOpen, onClose, cases = [], onRefresh }) => {
         </div>
       </div>
 
-      {/* Case Detail Report */}
+      {/* Case Report Modal - Shows full case details */}
       <CaseReportModal
         isOpen={isReportOpen}
         onClose={handleCloseReport}

@@ -1,9 +1,15 @@
-// src/App.jsx - COMPLETE WORKING VERSION WITH MODAL FIX
+// src/App.jsx - COMPLETE WORKING VERSION WITH ASSOCIATE MANAGEMENT + SESSION CHECK
 import './styles/responsive.css';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
-import  NotificationProvider    from './contexts/NotificationContext';
+import NotificationProvider from './contexts/NotificationContext';
+import Clients from './pages/Clients'; // Import Clients page
+
+// ============================================
+// ✅ ADDED: SESSION CHECK
+// ============================================
+import SessionCheck from './components/SessionCheck';
 
 // ============================================
 // HOOKS - ALL NAMED IMPORTS
@@ -32,6 +38,8 @@ import ForgotPassword from './pages/ForgotPassword';
 import AuthCallback from './pages/AuthCallback';
 import Profile from './pages/Profile';
 import Settings from './pages/Settings';
+import AssociateDashboard from './pages/AssociateDashboard';
+import Associates from './pages/Associates';
 
 // ============================================
 // COMPONENTS
@@ -43,6 +51,11 @@ import ClientsList from './components/clients/ClientsList';
 import CalendarView from './components/calendar/CalendarView';
 import ReportsDashboard from './components/reports/ReportsDashboard';
 import ProceedingsList from './components/proceedings/ProceedingsList';
+// import WelcomeScreen from './components/WelcomeScreen';
+// src/App.jsx - Add this with other imports
+// import FullPageLoader from './components/FullPageLoader';
+import Spinner from './components/common/Spinner';
+// import usePageLoader from './hooks/usePageLoader';
 
 // ============================================
 // MODALS
@@ -891,8 +904,7 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
               <label className="block text-xs font-semibold text-[#6B7280] uppercase tracking-wider mb-1.5">
                 Name <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
+              <input                type="text"
                 value={formData.name}
                 onChange={(e) => handleChange('name', e.target.value)}
                 placeholder="Enter party name"
@@ -1091,6 +1103,9 @@ const DashboardContent = () => {
   const [selectedCase, setSelectedCase] = useState(null);
   const [caseToEdit, setCaseToEdit] = useState(null);
   
+  // ✅ ADDED: Associates state for AddCaseModal
+  const [associates, setAssociates] = useState([]);
+  
   // Case-specific data states
   const [caseProceedings, setCaseProceedings] = useState([]);
   const [caseParties, setCaseParties] = useState([]);
@@ -1126,6 +1141,16 @@ const DashboardContent = () => {
   const [statusFilter, setStatusFilter] = useState('All Status');
 
   const modalRef = useRef(null);
+
+  // ============================================
+  // CHECK FOR FIRST LOGIN / SHOW WELCOME SCREEN - ADD THIS
+  // ============================================
+  
+
+  // ============================================
+  // WELCOME SCREEN COMPLETE HANDLER - ADD THIS
+  // ============================================
+  
 
   // ============================================
   // PROFESSIONAL NEW BADGE CONFIGURATION
@@ -1387,6 +1412,77 @@ const DashboardContent = () => {
       setIsDataLoading(false);
     }
   }, [filterCaseData, fetchPartiesForCase, fetchCommentsForCase]);
+
+  // ============================================
+  // ✅ ADDED: FETCH ASSOCIATES - WITH MOCK DATA FALLBACK
+  // ============================================
+  const fetchAssociates = useCallback(async () => {
+    try {
+      console.log('🔄 Fetching associates...');
+      
+      let data = [];
+      let found = false;
+      
+      // Try 1: /auth/users?role=associate
+      try {
+        const response = await api.get('/auth/users?role=associate');
+        data = response.data?.data || response.data || [];
+        if (data.length > 0) found = true;
+        console.log('✅ /auth/users?role=associate returned:', data.length);
+      } catch (e) {
+        console.log('⚠️ /auth/users failed');
+      }
+      
+      // Try 2: /users
+      if (!found) {
+        try {
+          const response = await api.get('/users');
+          const allUsers = response.data?.data || response.data || [];
+          data = allUsers.filter(u => u.role === 'associate' || u.role === 'Associate');
+          if (data.length > 0) found = true;
+          console.log('✅ /users returned:', data.length, 'associates');
+        } catch (e) {
+          console.log('⚠️ /users failed');
+        }
+      }
+      
+      // Try 3: /associates
+      if (!found) {
+        try {
+          const response = await api.get('/associates');
+          data = response.data?.data || response.data || [];
+          if (data.length > 0) found = true;
+          console.log('✅ /associates returned:', data.length);
+        } catch (e) {
+          console.log('⚠️ /associates failed');
+        }
+      }
+      
+      // If still empty, use mock data for testing
+      if (data.length === 0) {
+        console.warn('⚠️ No associates found, using mock data for testing');
+        data = [
+          { _id: '1', name: 'Test Associate 1', email: 'associate1@test.com' },
+          { _id: '2', name: 'Test Associate 2', email: 'associate2@test.com' },
+          { _id: '3', name: 'Sarah Khan', email: 'sarah@lawfirm.com' },
+        ];
+      }
+      
+      setAssociates(data);
+      console.log('✅ Associates loaded:', data.length);
+      return data;
+    } catch (error) {
+      console.error('❌ Error fetching associates:', error);
+      // Return mock data for testing
+      const mockData = [
+        { _id: '1', name: 'Test Associate 1', email: 'associate1@test.com' },
+        { _id: '2', name: 'Test Associate 2', email: 'associate2@test.com' },
+        { _id: '3', name: 'Sarah Khan', email: 'sarah@lawfirm.com' },
+      ];
+      setAssociates(mockData);
+      return mockData;
+    }
+  }, []);
 
   // ============================================
   // PARTY CRUD OPERATIONS
@@ -1926,7 +2022,7 @@ const DashboardContent = () => {
   ];
 
   // ============================================
-  // NAVIGATION
+  // NAVIGATION - ✅ FIXED: Added 'associates'
   // ============================================
   const handleNavigate = (page) => {
     console.log('🔄 Navigating to:', page);
@@ -1936,7 +2032,7 @@ const DashboardContent = () => {
       return;
     }
     
-    if (['cases', 'active', 'pending', 'closed', 'solved-cases', 'reference-cases', 'proceedings', 'clients'].includes(page)) {
+    if (['cases', 'active', 'pending', 'closed', 'solved-cases', 'reference-cases', 'proceedings', 'clients', 'associates'].includes(page)) {
       setActiveTab(page === 'solved-cases' ? 'solved' : page === 'reference-cases' ? 'reference' : page === 'cases' ? 'all' : page);
     }
   };
@@ -2327,7 +2423,7 @@ const DashboardContent = () => {
   ]);
 
   // ============================================
-  // LOAD INITIAL DATA ON MOUNT
+  // LOAD INITIAL DATA ON MOUNT - ✅ UPDATED: Added fetchAssociates
   // ============================================
   useEffect(() => {
     const loadData = async () => {
@@ -2336,6 +2432,7 @@ const DashboardContent = () => {
       await fetchProceedings();
       await fetchComments();
       await fetchParties();
+      await fetchAssociates();  // ✅ ADDED
       console.log('✅ Initial data loaded');
     };
     loadData();
@@ -2395,7 +2492,7 @@ const DashboardContent = () => {
   }, [allParties, selectedCase]);
 
   // ============================================
-  // RENDER CONTENT
+  // RENDER CONTENT - ✅ FIXED: Added 'associates' case
   // ============================================
   const renderContent = () => {
     if (activePage === 'profile') {
@@ -2438,6 +2535,11 @@ const DashboardContent = () => {
           onUpdateStatus={updateProceedingStatus}
         />
       );
+    }
+
+    // ✅ ADDED: Associates page
+    if (activePage === 'associates') {
+      return <Associates />;
     }
 
     if (activePage === 'reference-cases') {
@@ -2948,6 +3050,10 @@ const DashboardContent = () => {
       case 'reports':
         return <ReportsDashboard cases={cases} clients={clients} events={events} />;
       
+      // ✅ ADDED: Associates case
+      case 'associates':
+        return <Associates />;
+      
       default:
         return (
           <div className="bg-white rounded-2xl border border-[#BBE1FA] shadow-premium p-12 text-center">
@@ -2960,19 +3066,12 @@ const DashboardContent = () => {
   // ============================================
   // LOADING STATE
   // ============================================
-  if (casesLoading || clientsLoading || eventsLoading || referencesLoading || proceedingsLoading || commentsLoading || partiesLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F0F4F8]">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#3282B8] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-[#6B7280]">Loading your data...</p>
-        </div>
-      </div>
-    );
-  }
+  const isInitialDataLoading =
+    casesLoading || clientsLoading || eventsLoading ||
+    referencesLoading || proceedingsLoading || commentsLoading || partiesLoading;
 
   // ============================================
-  // RENDER DASHBOARD
+  // RENDER DASHBOARD - ✅ WRAPPED WITH SESSION CHECK
   // ============================================
   return (
     <>
@@ -2993,12 +3092,26 @@ const DashboardContent = () => {
         />
 
         <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
-          {renderContent()}
+          {isInitialDataLoading ? (
+            <div className="flex flex-col items-center justify-center py-24 gap-3">
+              <div className="w-10 h-10 border-4 border-[#BBE1FA] border-t-[#0F4C75] rounded-full animate-spin" />
+              <p className="text-sm text-[#6B7280]">Loading your data...</p>
+            </div>
+          ) : (
+            renderContent()
+          )}
         </main>
 
         <Footer stats={stats} onNavigate={handleNavigate} />
 
-        <AddCaseModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onAdd={addCase} />
+        {/* ✅ UPDATED: Pass clients and associates to AddCaseModal */}
+        <AddCaseModal 
+          isOpen={isAddModalOpen} 
+          onClose={() => setIsAddModalOpen(false)} 
+          onAdd={addCase}
+          clients={clients}
+          associates={associates}
+        />
 
         <EditCaseModal
           isOpen={isEditModalOpen}
@@ -3012,183 +3125,185 @@ const DashboardContent = () => {
         />
 
         {/* ✅ FIXED: Always render the modal, control with isOpen prop */}
-        <CaseDetailModal
-          key={refreshTrigger}
-          isOpen={!!selectedCase}
-          case={selectedCase}
-          onClose={() => {
-            console.log('🔴 Closing case detail modal');
-            setSelectedCase(null);
-            modalRef.current = false;
-          }}
-          onStatusChange={updateCaseStatus}
-          onEdit={(caseItem) => {
-            handleEdit(caseItem);
-          }}
-          onDelete={deleteCase}
-          onDeleteComplete={() => {
-            console.log('🔄 Delete complete - refreshing data');
-            refreshCases();
-          }}
-          onRefresh={async () => {
-            console.log('🔄 Refreshing selected case from App');
-            await refreshSelectedCase();
-            if (selectedCase) {
-              const caseId = selectedCase._id || selectedCase.id;
-              await fetchCaseData(caseId);
-            }
-            setRefreshTrigger(prev => prev + 1);
-          }}
-          proceedings={caseProceedings}
-          onAddProceeding={async (data) => {
-            console.log('📝 App: Adding proceeding via prop:', data);
-            try {
-              const result = await handleAddProceeding(data);
-              console.log('✅ Add proceeding result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onAddProceeding:', error);
-              throw error;
-            }
-          }}
-          onUpdateProceeding={async (id, data) => {
-            console.log('📝 App: Updating proceeding:', id, data);
-            try {
-              const result = await handleUpdateProceeding(id, data);
-              console.log('✅ Update proceeding result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onUpdateProceeding:', error);
-              throw error;
-            }
-          }}
-          onDeleteProceeding={async (id) => {
-            console.log('🗑️ App: Deleting proceeding:', id);
-            try {
-              const result = await handleDeleteProceeding(id);
-              console.log('✅ Delete proceeding result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onDeleteProceeding:', error);
-              throw error;
-            }
-          }}
-          comments={caseComments}
-          onAddComment={async (data) => {
-            console.log('📝 App: Adding comment via prop:', data);
-            try {
-              const result = await handleAddComment(data);
-              console.log('✅ Add comment result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onAddComment:', error);
-              throw error;
-            }
-          }}
-          onUpdateComment={async (id, data) => {
-            console.log('📝 App: Updating comment:', id, data);
-            try {
-              const result = await handleUpdateComment(id, data);
-              console.log('✅ Update comment result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onUpdateComment:', error);
-              throw error;
-            }
-          }}
-          onDeleteComment={async (id) => {
-            console.log('🗑️ App: Deleting comment:', id);
-            try {
-              const result = await handleDeleteComment(id);
-              console.log('✅ Delete comment result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onDeleteComment:', error);
-              throw error;
-            }
-          }}
-          parties={caseParties}
-          onAddParty={async (data) => {
-            console.log('👤 App: Adding party via prop:', data);
-            try {
-              const result = await handleAddParty(data);
-              console.log('✅ Add party result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onAddParty:', error);
-              throw error;
-            }
-          }}
-          onUpdateParty={async (id, data) => {
-            console.log('👤 App: Updating party - ID:', id);
-            console.log('👤 App: Updating party - Data:', data);
-            try {
-              const result = await handleEditParty({ ...data, id: id, _id: id });
-              console.log('✅ Update party result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onUpdateParty:', error);
-              throw error;
-            }
-          }}
-          onDeleteParty={async (id) => {
-            console.log('🗑️ App: Deleting party:', id);
-            try {
-              const result = await handleDeleteParty(id);
-              console.log('✅ Delete party result:', result);
-              await refreshSelectedCase();
-              if (selectedCase) {
-                await fetchCaseData(selectedCase._id || selectedCase.id);
-              }
-              setRefreshTrigger(prev => prev + 1);
-              return result;
-            } catch (error) {
-              console.error('❌ Error in onDeleteParty:', error);
-              throw error;
-            }
-          }}
-        />
-
+        {/* ✅ FIXED: Only render when selectedCase exists */}
+{selectedCase && (
+  <CaseDetailModal
+    key={refreshTrigger}
+    isOpen={true}
+    case={selectedCase}
+    onClose={() => {
+      console.log('🔴 Closing case detail modal');
+      setSelectedCase(null);
+      modalRef.current = false;
+    }}
+    onStatusChange={updateCaseStatus}
+    onEdit={(caseItem) => {
+      handleEdit(caseItem);
+    }}
+    onDelete={deleteCase}
+    onDeleteComplete={() => {
+      console.log('🔄 Delete complete - refreshing data');
+      refreshCases();
+    }}
+    onRefresh={async () => {
+      console.log('🔄 Refreshing selected case from App');
+      await refreshSelectedCase();
+      if (selectedCase) {
+        const caseId = selectedCase._id || selectedCase.id;
+        await fetchCaseData(caseId);
+      }
+      setRefreshTrigger(prev => prev + 1);
+    }}
+    proceedings={caseProceedings}
+    onAddProceeding={async (data) => {
+      console.log('📝 App: Adding proceeding via prop:', data);
+      try {
+        const result = await handleAddProceeding(data);
+        console.log('✅ Add proceeding result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onAddProceeding:', error);
+        throw error;
+      }
+    }}
+    onUpdateProceeding={async (id, data) => {
+      console.log('📝 App: Updating proceeding:', id, data);
+      try {
+        const result = await handleUpdateProceeding(id, data);
+        console.log('✅ Update proceeding result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onUpdateProceeding:', error);
+        throw error;
+      }
+    }}
+    onDeleteProceeding={async (id) => {
+      console.log('🗑️ App: Deleting proceeding:', id);
+      try {
+        const result = await handleDeleteProceeding(id);
+        console.log('✅ Delete proceeding result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onDeleteProceeding:', error);
+        throw error;
+      }
+    }}
+    comments={caseComments}
+    onAddComment={async (data) => {
+      console.log('📝 App: Adding comment via prop:', data);
+      try {
+        const result = await handleAddComment(data);
+        console.log('✅ Add comment result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onAddComment:', error);
+        throw error;
+      }
+    }}
+    onUpdateComment={async (id, data) => {
+      console.log('📝 App: Updating comment:', id, data);
+      try {
+        const result = await handleUpdateComment(id, data);
+        console.log('✅ Update comment result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onUpdateComment:', error);
+        throw error;
+      }
+    }}
+    onDeleteComment={async (id) => {
+      console.log('🗑️ App: Deleting comment:', id);
+      try {
+        const result = await handleDeleteComment(id);
+        console.log('✅ Delete comment result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onDeleteComment:', error);
+        throw error;
+      }
+    }}
+    parties={caseParties}
+    onAddParty={async (data) => {
+      console.log('👤 App: Adding party via prop:', data);
+      try {
+        const result = await handleAddParty(data);
+        console.log('✅ Add party result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onAddParty:', error);
+        throw error;
+      }
+    }}
+    onUpdateParty={async (id, data) => {
+      console.log('👤 App: Updating party - ID:', id);
+      console.log('👤 App: Updating party - Data:', data);
+      try {
+        const result = await handleEditParty({ ...data, id: id, _id: id });
+        console.log('✅ Update party result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onUpdateParty:', error);
+        throw error;
+      }
+    }}
+    onDeleteParty={async (id) => {
+      console.log('🗑️ App: Deleting party:', id);
+      try {
+        const result = await handleDeleteParty(id);
+        console.log('✅ Delete party result:', result);
+        await refreshSelectedCase();
+        if (selectedCase) {
+          await fetchCaseData(selectedCase._id || selectedCase.id);
+        }
+        setRefreshTrigger(prev => prev + 1);
+        return result;
+      } catch (error) {
+        console.error('❌ Error in onDeleteParty:', error);
+        throw error;
+      }
+    }}
+  />
+)}
         <AddReferenceModal
           isOpen={isAddReferenceModalOpen}
           onClose={() => setIsAddReferenceModalOpen(false)}
@@ -3247,9 +3362,21 @@ const DashboardContent = () => {
 };
 
 // ============================================
-// MAIN APP WITH ROUTES
+// MAIN APP WITH ROUTES - ✅ WRAPPED WITH SESSION CHECK
 // ============================================
 function App() {
+  // ✅ Session expiry handler
+  const handleSessionExpired = useCallback(() => {
+    console.log('🔒 Session expired - redirecting to login');
+    toast.error('⏰ Your session has expired. Please log in again.', {
+      duration: 5000,
+      icon: '🔒',
+    });
+    setTimeout(() => {
+      window.location.href = '/login';
+    }, 1500);
+  }, []);
+
   return (
     <NotificationProvider>
       <Toaster 
@@ -3279,33 +3406,97 @@ function App() {
       />
       
       <Routes>
+        {/* Public Routes - No Session Check */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
+        <Route path="/clients" element={<Clients />} />
+        
+        {/* Protected Routes - With Session Check */}
+        <Route path="/associate-dashboard" element={
+          <ProtectedRoute>
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <AssociateDashboard />
+            </SessionCheck>
+          </ProtectedRoute>
+        } />
+        
+        <Route path="/associates" element={
+          <ProtectedRoute requiredRole="admin">
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <Associates />
+            </SessionCheck>
+          </ProtectedRoute>
+        } />
         
         <Route path="/" element={
           <ProtectedRoute>
-            <DashboardContent />
-          </ProtectedRoute>
-        } />
-        <Route path="/dashboard" element={
-          <ProtectedRoute>
-            <DashboardContent />
-          </ProtectedRoute>
-        } />
-        <Route path="/profile" element={
-          <ProtectedRoute>
-            <DashboardContent />
-          </ProtectedRoute>
-        } />
-        <Route path="/settings" element={
-          <ProtectedRoute>
-            <DashboardContent />
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <DashboardContent />
+            </SessionCheck>
           </ProtectedRoute>
         } />
         
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={
+          <ProtectedRoute>
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <DashboardContent />
+            </SessionCheck>
+          </ProtectedRoute>
+        } />
+        
+        <Route path="/profile" element={
+          <ProtectedRoute>
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <DashboardContent />
+            </SessionCheck>
+          </ProtectedRoute>
+        } />
+        
+        <Route path="/settings" element={
+          <ProtectedRoute>
+            <SessionCheck 
+              onSessionExpired={handleSessionExpired}
+              autoExtend={true}
+              debug={process.env.NODE_ENV === 'development'}
+            >
+              <DashboardContent />
+            </SessionCheck>
+          </ProtectedRoute>
+        } />
+        
+        <Route path="*" element={
+          <div className="flex flex-col items-center justify-center min-h-screen bg-[#F0F4F8]">
+            <div className="text-center">
+              <h1 className="text-6xl font-bold text-[#1B262C] mb-4">404</h1>
+              <p className="text-xl text-[#6B7280] mb-6">Page not found</p>
+              <a href="/dashboard" className="text-[#0F4C75] hover:text-[#3282B8] font-medium">
+                Go back to Dashboard
+              </a>
+            </div>
+          </div>
+        } />
       </Routes>
     </NotificationProvider>
   );

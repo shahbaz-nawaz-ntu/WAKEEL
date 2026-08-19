@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import logger from '../utils/logger.js';
 
-// ✅ ALLOWED EMAILS - Sirf yeh 3 emails register kar sakte hain
+// ✅ ALLOWED EMAILS - ONLY for admin/attorney registration
 const ALLOWED_EMAILS = [
   'aqsasaher5995@gmail.com',
   'hr.callbackcrew@gmail.com',
@@ -17,41 +17,62 @@ const generateToken = (id) => {
   });
 };
 
+// ============================================
 // @desc    Register a user
 // @route   POST /api/auth/register
 // @access  Public
+// ============================================
 export const register = async (req, res) => {
   try {
     const { name, email, password, role, phone, company } = req.body;
 
-    // ✅ CHECK: Sirf allowed emails register kar sakte hain
-    if (!ALLOWED_EMAILS.includes(email.toLowerCase())) {
-      return res.status(403).json({
-        success: false,
-        error: 'Registration is currently restricted. Only authorized emails can register.',
-      });
+    console.log('📝 ===== REGISTER ATTEMPT =====');
+    console.log('📧 Email:', email);
+    console.log('👤 Role:', role || 'associate');
+
+    // ✅ FIX: ONLY restrict admin/attorney registration
+    // Associates can register with ANY email - NO RESTRICTION
+    const userRole = role || 'associate';
+    
+    if (userRole === 'admin' || userRole === 'attorney') {
+      // ✅ ONLY admins/attorneys need authorized emails
+      if (!ALLOWED_EMAILS.includes(email.toLowerCase())) {
+        console.log('❌ Admin/Attorney registration blocked for:', email);
+        return res.status(403).json({
+          success: false,
+          error: 'Admin/Attorney registration is restricted. Only authorized emails can register.',
+        });
+      }
+      console.log('✅ Admin/Attorney email authorized:', email);
+    } else {
+      // ✅ Associates can register with ANY email - NO RESTRICTION
+      console.log('✅ Associate registration allowed for:', email);
     }
 
+    // Check if user already exists
     const userExists = await User.findOne({ email });
     if (userExists) {
+      console.log('❌ User already exists:', email);
       return res.status(400).json({
         success: false,
         error: 'User already exists with this email',
       });
     }
 
+    // Create user
     const user = await User.create({
       name,
       email,
       password,
-      role: role || 'attorney',
+      role: userRole,
       phone: phone || '',
       company: company || '',
+      isActive: true,  // ✅ Ensure new users are active by default
     });
 
     const token = generateToken(user._id);
 
-    logger.info(`User registered: ${email}`);
+    logger.info(`✅ User registered: ${email} with role: ${userRole}`);
 
     res.status(201).json({
       success: true,
@@ -66,70 +87,96 @@ export const register = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('❌ Register error:', error);
     logger.error(`Register error: ${error}`);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
+// ============================================
 // @desc    Login a user
 // @route   POST /api/auth/login
 // @access  Public
+// ============================================
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    console.log('🔑 ===== LOGIN ATTEMPT =====');
+    console.log('📧 Email:', email);
+    console.log('🔑 Password provided:', password ? 'Yes (length: ' + password.length + ')' : 'No');
+
     const user = await User.findOne({ email }).select('+password');
+    
     if (!user) {
+      console.log('❌ User not found:', email);
       return res.status(401).json({
         success: false,
         error: 'Invalid credentials',
       });
     }
 
+    console.log('👤 User found:', user.email);
+    console.log('👤 User role:', user.role);
+    console.log('🔑 Stored password hash:', user.password);
+
     if (!user.isActive) {
+      console.log('❌ User account is inactive');
       return res.status(401).json({
         success: false,
         error: 'Account is deactivated. Please contact support.',
       });
     }
 
+    console.log('🔑 Comparing passwords...');
     const isMatch = await user.matchPassword(password);
+    console.log('🔑 Password match result:', isMatch);
+
     if (!isMatch) {
+      console.log('❌ Password does NOT match!');
       return res.status(401).json({
         success: false,
         error: 'Invalid credentials',
       });
     }
 
+    console.log('✅ Password matched successfully!');
+
     user.lastLogin = Date.now();
     await user.save();
 
     const token = generateToken(user._id);
 
-    logger.info(`User logged in: ${email}`);
+    logger.info(`✅ User logged in: ${email}`);
+
+    const responseData = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+      company: user.company,
+      avatar: user.avatar,
+    };
+    console.log('📤 Sending response:', responseData);
 
     res.json({
       success: true,
       token,
-      data: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        company: user.company,
-        avatar: user.avatar,
-      },
+      data: responseData,
     });
   } catch (error) {
+    console.error('❌ Login error:', error);
     logger.error(`Login error: ${error}`);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
+// ============================================
 // @desc    Get current user
 // @route   GET /api/auth/me
 // @access  Private
+// ============================================
 export const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -147,13 +194,16 @@ export const getMe = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('❌ GetMe error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
+// ============================================
 // @desc    Update user profile
 // @route   PUT /api/auth/profile
 // @access  Private
+// ============================================
 export const updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -189,13 +239,16 @@ export const updateProfile = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('❌ UpdateProfile error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
+// ============================================
 // @desc    Change password
 // @route   PUT /api/auth/password
 // @access  Private
+// ============================================
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -220,19 +273,22 @@ export const changePassword = async (req, res) => {
     user.updatedAt = Date.now();
     await user.save();
 
-    logger.info(`Password changed for user: ${user.email}`);
+    logger.info(`✅ Password changed for user: ${user.email}`);
 
     res.json({
       success: true,
       message: 'Password updated successfully',
     });
   } catch (error) {
+    console.error('❌ ChangePassword error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
 // ============================================
-// FORGOT PASSWORD
+// @desc    Forgot Password
+// @route   POST /api/auth/forgot-password
+// @access  Public
 // ============================================
 export const forgotPassword = async (req, res) => {
   try {
@@ -267,14 +323,17 @@ export const forgotPassword = async (req, res) => {
       resetToken,
     });
   } catch (error) {
+    console.error('❌ ForgotPassword error:', error);
     logger.error(`Forgot password error: ${error}`);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
+// ============================================
 // @desc    Reset Password
 // @route   POST /api/auth/reset-password
 // @access  Public
+// ============================================
 export const resetPassword = async (req, res) => {
   try {
     const { token, newPassword } = req.body;
@@ -315,20 +374,23 @@ export const resetPassword = async (req, res) => {
     user.updatedAt = Date.now();
     await user.save();
 
-    logger.info(`Password reset for user: ${user.email}`);
+    logger.info(`✅ Password reset for user: ${user.email}`);
 
     res.json({
       success: true,
       message: 'Password reset successfully',
     });
   } catch (error) {
+    console.error('❌ ResetPassword error:', error);
     logger.error(`Reset password error: ${error}`);
     res.status(500).json({ success: false, error: error.message });
   }
 };
 
 // ============================================
-// SOCIAL LOGIN
+// @desc    Social Login Success
+// @route   GET /api/auth/social-login-success
+// @access  Public
 // ============================================
 export const socialLoginSuccess = async (req, res) => {
   try {
@@ -365,6 +427,11 @@ export const socialLoginSuccess = async (req, res) => {
   }
 };
 
+// ============================================
+// @desc    Social Login Failure
+// @route   GET /api/auth/social-login-failure
+// @access  Public
+// ============================================
 export const socialLoginFailure = (req, res) => {
   console.warn('Social login failed');
   res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/login?error=Social login failed`);
