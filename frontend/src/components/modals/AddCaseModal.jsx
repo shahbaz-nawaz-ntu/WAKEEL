@@ -1,7 +1,7 @@
 // src/components/modals/AddCaseModal.jsx - WITH FILE UPLOAD
 import React, { useState, useRef, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { 
+import {
   FaTimes, FaPaperclip, FaFileAlt, FaUpload, FaTrash, FaPlus,
   FaFilePdf, FaFileWord, FaFileExcel, FaFileImage, FaFile,
   FaEdit, FaEye, FaDownload, FaPrint, FaUser, FaBuilding, FaPhone, FaMapMarkerAlt,
@@ -19,7 +19,7 @@ const Combobox = ({ options, value, onChange, placeholder, label, required, clas
   useEffect(() => {
     if (searchTerm) {
       setFilteredOptions(
-        options.filter(opt => 
+        options.filter(opt =>
           opt.toLowerCase().includes(searchTerm.toLowerCase())
         )
       );
@@ -83,9 +83,8 @@ const Combobox = ({ options, value, onChange, placeholder, label, required, clas
               key={index}
               type="button"
               onClick={() => handleSelectOption(option)}
-              className={`w-full text-left px-4 py-2 text-sm hover:bg-[#3282B8]/10 transition-colors ${
-                value === option ? 'bg-[#3282B8]/10 text-[#0F4C75] font-medium' : 'text-gray-700'
-              }`}
+              className={`w-full text-left px-4 py-2 text-sm hover:bg-[#3282B8]/10 transition-colors ${value === option ? 'bg-[#3282B8]/10 text-[#0F4C75] font-medium' : 'text-gray-700'
+                }`}
             >
               {option}
             </button>
@@ -105,8 +104,8 @@ const Combobox = ({ options, value, onChange, placeholder, label, required, clas
 const getFileIcon = (fileName) => {
   const extension = fileName.split('.').pop()?.toLowerCase() || '';
   const iconClass = "mt-0.5 flex-shrink-0";
-  
-  switch(extension) {
+
+  switch (extension) {
     case 'pdf':
       return <FaFilePdf className={`${iconClass} text-red-500`} />;
     case 'doc':
@@ -169,7 +168,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
   const [statementTitle, setStatementTitle] = useState('');
   const [statementContent, setStatementContent] = useState('');
   const [statementFile, setStatementFile] = useState(null);
-  
+
   const fileInputRef = useRef(null);
   const statementFileInputRef = useRef(null);
 
@@ -224,25 +223,25 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
         departmental: 'Relevant Departmental Record',
         other: file.name
       };
-      
+
       const nameKey = {
         summon: 'copyOfSummonName',
         plaint: 'copyOfPlaintName',
         departmental: 'relevantDepartmentalRecordName'
       };
-      
+
       const fileKey = {
         summon: 'copyOfSummon',
         plaint: 'copyOfPlaint',
         departmental: 'relevantDepartmentalRecord'
       };
-      
+
       setFormData(prev => ({
         ...prev,
         [fileKey[type]]: file,
         [nameKey[type]]: file.name
       }));
-      
+
       toast.success(`${fileNames[type] || file.name} uploaded!`);
     }
     e.target.value = '';
@@ -277,13 +276,13 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
           fileSize: file.size,
           createdAt: new Date().toISOString(),
         };
-        
+
         setFormData(prev => ({
           ...prev,
           writtenStatements: [...prev.writtenStatements, statementData]
         }));
       });
-      
+
       toast.success(`${files.length} statement file(s) uploaded!`);
     }
     e.target.value = '';
@@ -313,7 +312,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
     if (editingStatementId) {
       setFormData(prev => ({
         ...prev,
-        writtenStatements: prev.writtenStatements.map(s => 
+        writtenStatements: prev.writtenStatements.map(s =>
           s.id === editingStatementId ? statementData : s
         )
       }));
@@ -410,7 +409,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
         Words: ${statement.content.trim().split(/\s+/).filter(w => w).length}
         Characters: ${statement.content.length}
       `;
-      
+
       const blob = new Blob([content], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -477,7 +476,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
   // ===== SUBMIT - WITH FILE UPLOAD =====
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validation
     if (!formData.division) {
       toast.error('Please enter Division');
@@ -517,11 +516,11 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
     }
 
     setLoading(true);
-    
+
     try {
       // ✅ Create FormData for file upload
       const formDataToSend = new FormData();
-      
+
       // ✅ Add all text fields
       formDataToSend.append('division', formData.division);
       formDataToSend.append('district', formData.district);
@@ -542,11 +541,11 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
       formDataToSend.append('assignedTo', 'N/A');
       formDataToSend.append('hearings', '0');
       formDataToSend.append('date', new Date().toISOString().split('T')[0]);
-      
+
       // ✅ Add law officer data (as JSON string)
       formDataToSend.append('lawOfficer', JSON.stringify(formData.lawOfficer));
       formDataToSend.append('alternateLawOfficer', JSON.stringify(formData.alternateLawOfficer));
-      
+
       // ✅ Add written statements (as JSON string)
       const statementsData = formData.writtenStatements.map(s => ({
         title: s.title,
@@ -556,18 +555,18 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
         createdAt: s.createdAt,
       }));
       formDataToSend.append('writtenStatements', JSON.stringify(statementsData));
-      
+
       // ✅ Add attachment names as text fields
       formDataToSend.append('copyOfSummon', formData.copyOfSummonName || '');
       formDataToSend.append('copyOfPlaint', formData.copyOfPlaintName || '');
       formDataToSend.append('relevantDepartmentalRecord', formData.relevantDepartmentalRecordName || '');
-      
+
       formDataToSend.append('attachments', JSON.stringify({
         copyOfSummon: formData.copyOfSummonName || '',
         copyOfPlaint: formData.copyOfPlaintName || '',
         relevantDepartmentalRecord: formData.relevantDepartmentalRecordName || '',
       }));
-      
+
       // ✅ Add the actual files
       if (formData.copyOfSummon) {
         formDataToSend.append('summonFile', formData.copyOfSummon);
@@ -578,7 +577,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
       if (formData.relevantDepartmentalRecord) {
         formDataToSend.append('departmentalFile', formData.relevantDepartmentalRecord);
       }
-      
+
       // ✅ Add written statement files
       formData.writtenStatements.forEach((s, index) => {
         if (s.file) {
@@ -594,11 +593,11 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
       console.log('📤 hasPlaintFile:', !!formData.copyOfPlaint);
       console.log('📤 hasDepartmentalFile:', !!formData.relevantDepartmentalRecord);
       console.log('📤 ============================');
-      
+
       // ✅ Send as FormData
       const result = await onAdd(formDataToSend);
       console.log('📦 Add result:', result);
-      
+
       if (result && result.success) {
         toast.success('Case added successfully!');
         resetForm();
@@ -612,7 +611,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
       }
     } catch (error) {
       console.error('❌ Add case error:', error);
-      
+
       if (error.message && error.message.includes('E11000 duplicate key error')) {
         const newCaseNumber = generateUniqueCaseNumber();
         toast.error(`Case number "${formData.caseNumber}" already exists. Please use a different case number.`);
@@ -767,7 +766,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
     <div className="fixed inset-0 z-50 bg-gray-50/80 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4">
       <div className="w-full max-w-3xl">
         <div className="bg-white rounded-2xl shadow-xl border border-gray-200/80 overflow-hidden">
-          
+
           {/* Header */}
           <div className="bg-white border-b border-gray-200 px-6 py-4">
             <div className="flex items-center justify-between">
@@ -788,7 +787,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
           {/* Form Content */}
           <div className="px-6 py-6 max-h-[calc(100vh-180px)] overflow-y-auto">
             <form id="addCaseForm" onSubmit={handleSubmit} className="space-y-4">
-              
+
               {/* ===== DIVISION & DISTRICT ===== */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -987,7 +986,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Written Statement
                 </label>
-                
+
                 {!showStatementEditor && (
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -1048,7 +1047,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                         </button>
                       </div>
                     </div>
-                    
+
                     <div className="bg-white px-4 pt-3 pb-2">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Statement Title
@@ -1061,7 +1060,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                         placeholder="e.g. Written Statement of Plaintiff"
                       />
                     </div>
-                    
+
                     <div className="bg-white px-4 pb-3">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Statement Content
@@ -1103,7 +1102,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                         )}
                       </div>
                     </div>
-                    
+
                     <div className="bg-gray-50 px-4 py-2 border-t border-gray-200 text-xs text-gray-400 flex items-center justify-between">
                       {statementContent ? (
                         <>
@@ -1205,7 +1204,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                   <FaUser className="text-sm" />
                   Law officer / Departmental Representative
                 </h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Type *</label>
@@ -1284,7 +1283,7 @@ const AddCaseModal = ({ isOpen, onClose, onAdd }) => {
                   <FaUser className="text-sm" />
                   Alternate Law officer / Departmental Representative
                 </h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Type *</label>

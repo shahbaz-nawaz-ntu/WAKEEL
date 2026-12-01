@@ -1,9 +1,9 @@
 // src/components/modals/CaseDetailModal.jsx - COMPLETE WITH PROFESSIONAL ATTACHMENTS
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { 
-  FaTimes, 
-  FaUser, 
-  FaGavel, 
+import {
+  FaTimes,
+  FaUser,
+  FaGavel,
   FaFileAlt,
   FaUserFriends,
   FaBuilding,
@@ -62,11 +62,13 @@ import {
   FaPlus,
   FaRedo,
   FaCompress,
-  FaExpand
+  FaExpand,
+  FaUserTie
 } from 'react-icons/fa';
 import { GiScales, GiJusticeStar } from 'react-icons/gi';
 import toast from 'react-hot-toast';
 import { api } from '../../api/client';
+import { associateAPI } from '../../api/associates';
 
 // Helper function to display values
 const displayValue = (value, fallback = 'N/A') => {
@@ -205,22 +207,22 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
   };
 
   const isPDF = (filename) => getFileExtension(filename) === 'pdf';
-  
+
   const isTextFile = (filename) => {
     const ext = getFileExtension(filename);
     return ['txt', 'json', 'xml', 'html', 'css', 'js', 'md', 'csv'].includes(ext);
   };
-  
+
   const isVideo = (filename) => {
     const ext = getFileExtension(filename);
     return ['mp4', 'avi', 'mov', 'mkv', 'webm', 'flv', 'wmv'].includes(ext);
   };
-  
+
   const isAudio = (filename) => {
     const ext = getFileExtension(filename);
     return ['mp3', 'wav', 'aac', 'flac', 'ogg', 'wma'].includes(ext);
   };
-  
+
   const isOfficeDocument = (filename) => {
     const ext = getFileExtension(filename);
     return ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext);
@@ -229,30 +231,30 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
   // Get the attachment URL
   const getAttachmentUrl = () => {
     if (!attachment) return null;
-    
-    const url = attachment.fileUrl || attachment.url || attachment.path || 
-                attachment.downloadUrl || attachment.filePath || '';
-    
+
+    const url = attachment.fileUrl || attachment.url || attachment.path ||
+      attachment.downloadUrl || attachment.filePath || '';
+
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return url;
     }
-    
+
     if (url.startsWith('data:')) {
       return url;
     }
-    
+
     const fileName = attachment.fileName || attachment.name || '';
-    
+
     if (fileName) {
       const cleanFileName = fileName.split('/').pop();
       return `http://localhost:5000/uploads/${cleanFileName}`;
     }
-    
+
     if (url) {
       const cleanUrl = url.startsWith('/') ? url.slice(1) : url;
       return `http://localhost:5000/${cleanUrl}`;
     }
-    
+
     return null;
   };
 
@@ -262,7 +264,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
   const handleDownload = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    
+
     if (!attachmentUrl && !attachment.fileName) {
       toast.error('File URL not available');
       return;
@@ -270,15 +272,15 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
 
     try {
       setIsLoading(true);
-      
+
       let downloadUrl = attachmentUrl;
-      
+
       if (!downloadUrl || downloadUrl.startsWith('/')) {
         const fileName = attachment.fileName || attachment.name || 'file';
         const cleanFileName = fileName.split('/').pop();
         downloadUrl = `http://localhost:5000/uploads/${cleanFileName}`;
       }
-      
+
       const response = await fetch(downloadUrl, {
         method: 'GET',
         headers: {
@@ -287,11 +289,11 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
         mode: 'cors',
         credentials: 'include',
       });
-      
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
-      
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -300,9 +302,9 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      
+
       setTimeout(() => window.URL.revokeObjectURL(url), 10000);
-      
+
       toast.success('Download started!');
     } catch (error) {
       console.error('Download error:', error);
@@ -316,7 +318,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
   const handleOpenInNewTab = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    
+
     if (attachmentUrl) {
       if (attachmentUrl.startsWith('data:')) {
         const fetchDataUrl = async () => {
@@ -344,7 +346,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
   const handlePrint = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    
+
     if (isPDF(attachment.fileName) && attachmentUrl) {
       const printWindow = window.open(attachmentUrl, '_blank');
       if (printWindow) {
@@ -354,7 +356,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
       }
       return;
     }
-    
+
     const printContent = document.getElementById('attachment-content');
     if (printContent) {
       const win = window.open('', '_blank');
@@ -406,7 +408,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
       if (!isOpen || !attachmentUrl || !isTextFile(attachment?.fileName)) {
         return;
       }
-      
+
       try {
         const response = await fetch(attachmentUrl);
         if (response.ok) {
@@ -419,7 +421,7 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
         setFileContent('Error loading file content');
       }
     };
-    
+
     loadTextFile();
   }, [isOpen, attachmentUrl, attachment?.fileName]);
 
@@ -436,13 +438,13 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
 
   return (
     <>
-      <div 
-        className={`fixed inset-0 z-[200] bg-[#1B262C]/80 backdrop-blur-sm transition-all duration-300 ${isFullscreen ? 'bg-[#1B262C]/95' : ''}`} 
-        onClick={onClose} 
+      <div
+        className={`fixed inset-0 z-[200] bg-[#1B262C]/80 backdrop-blur-sm transition-all duration-300 ${isFullscreen ? 'bg-[#1B262C]/95' : ''}`}
+        onClick={onClose}
       />
       <div className={`fixed inset-0 z-[200] flex items-center justify-center p-4 transition-all duration-300 ${isFullscreen ? 'p-0' : ''}`}>
         <div className={`bg-white rounded-3xl shadow-2xl animate-in zoom-in duration-200 border border-[#3282B8]/20 flex flex-col ${isFullscreen ? 'w-full h-full rounded-none max-w-none' : 'max-w-5xl w-full max-h-[92vh]'}`}>
-          
+
           {/* Header - Enhanced */}
           <div className="relative bg-gradient-to-r from-[#0F4C75] to-[#3282B8] px-6 py-4 rounded-t-3xl flex-shrink-0">
             <div className="absolute inset-0 bg-white/5 rounded-t-3xl"></div>
@@ -518,9 +520,9 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
                   {isPreviewableImage(attachment.fileName) && (
                     <div className="flex flex-col items-center gap-4 w-full">
                       {!previewError ? (
-                        <img 
-                          src={attachmentUrl} 
-                          alt={attachment.fileName} 
+                        <img
+                          src={attachmentUrl}
+                          alt={attachment.fileName}
                           className={`max-w-full object-contain rounded-lg shadow-md ${isFullscreen ? 'max-h-[70vh]' : 'max-h-[550px]'}`}
                           onError={handleImageError}
                         />
@@ -539,9 +541,9 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
                   {isPDF(attachment.fileName) && (
                     <div className={`w-full flex flex-col ${isFullscreen ? 'h-[70vh]' : 'h-[600px]'}`}>
                       <div className="flex-1 rounded-lg border border-[#BBE1FA]/30 overflow-hidden bg-[#F0F4F8]">
-                        <iframe 
-                          src={`${attachmentUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`} 
-                          className="w-full h-full" 
+                        <iframe
+                          src={`${attachmentUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
+                          className="w-full h-full"
                           title="PDF Preview"
                           style={{ border: 'none', transform: `scale(${pdfZoom / 100})`, transformOrigin: 'top left' }}
                           onLoad={() => setIsLoading(false)}
@@ -568,9 +570,9 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
                   )}
 
                   {isVideo(attachment.fileName) && (
-                    <video 
-                      controls 
-                      className={`w-full rounded-lg border border-[#BBE1FA]/30 ${isFullscreen ? 'max-h-[70vh]' : 'max-h-[550px]'}`} 
+                    <video
+                      controls
+                      className={`w-full rounded-lg border border-[#BBE1FA]/30 ${isFullscreen ? 'max-h-[70vh]' : 'max-h-[550px]'}`}
                       src={attachmentUrl}
                     >
                       Your browser does not support the video tag.
@@ -595,22 +597,22 @@ const ViewAttachmentModal = ({ isOpen, onClose, attachment }) => {
                     </div>
                   )}
 
-                  {!isPreviewableImage(attachment.fileName) && 
-                   !isPDF(attachment.fileName) && 
-                   !isTextFile(attachment.fileName) && 
-                   !isVideo(attachment.fileName) && 
-                   !isAudio(attachment.fileName) && 
-                   !isOfficeDocument(attachment.fileName) && (
-                    <div className="flex flex-col items-center gap-4 py-8">
-                      <div className="text-6xl">{getFileIcon(attachment.fileName)}</div>
-                      <h4 className="text-lg font-semibold text-[#1B262C]">{attachment.fileName}</h4>
-                      <p className="text-[#6B7280] text-center">{getFileType(attachment.fileName)} - {getFileSize(attachment.fileSize)}</p>
-                      <p className="text-sm text-[#9CA3AF] text-center">Preview not available for this file type.</p>
-                      <button onClick={handleDownload} className="px-4 py-2 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white rounded-xl text-sm font-medium hover:shadow-lg transition-all duration-200 flex items-center gap-2" type="button">
-                        <FaDownload className="text-xs" /> Download
-                      </button>
-                    </div>
-                  )}
+                  {!isPreviewableImage(attachment.fileName) &&
+                    !isPDF(attachment.fileName) &&
+                    !isTextFile(attachment.fileName) &&
+                    !isVideo(attachment.fileName) &&
+                    !isAudio(attachment.fileName) &&
+                    !isOfficeDocument(attachment.fileName) && (
+                      <div className="flex flex-col items-center gap-4 py-8">
+                        <div className="text-6xl">{getFileIcon(attachment.fileName)}</div>
+                        <h4 className="text-lg font-semibold text-[#1B262C]">{attachment.fileName}</h4>
+                        <p className="text-[#6B7280] text-center">{getFileType(attachment.fileName)} - {getFileSize(attachment.fileSize)}</p>
+                        <p className="text-sm text-[#9CA3AF] text-center">Preview not available for this file type.</p>
+                        <button onClick={handleDownload} className="px-4 py-2 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white rounded-xl text-sm font-medium hover:shadow-lg transition-all duration-200 flex items-center gap-2" type="button">
+                          <FaDownload className="text-xs" /> Download
+                        </button>
+                      </div>
+                    )}
                 </>
               ) : (
                 <div className="flex flex-col items-center gap-3 py-8">
@@ -707,6 +709,12 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (isOpen) {
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
+
   const requestOptions = [
     'Select',
     'Attendance of departmental representative required in court.',
@@ -763,14 +771,14 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.remarks) {
       toast.error('Please enter remarks');
       return;
     }
 
     setIsSubmitting(true);
-    
+
     const submitData = {
       caseId: caseId,
       remarks: formData.remarks || '',
@@ -780,7 +788,7 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
       status: formData.status,
       date: new Date().toISOString().split('T')[0]
     };
-    
+
     if (typeof onSave === 'function') {
       onSave(submitData);
     } else {
@@ -949,6 +957,12 @@ const AddProceedingModalInline = ({ isOpen, onClose, onSave, caseId }) => {
     date: new Date().toISOString().split('T')[0]
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
   const [showCustomStatusInput, setShowCustomStatusInput] = useState(false);
   const [customStatus, setCustomStatus] = useState('');
 
@@ -991,7 +1005,7 @@ const AddProceedingModalInline = ({ isOpen, onClose, onSave, caseId }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.createdBy) {
       toast.error('Please enter your name');
       return;
@@ -1010,7 +1024,7 @@ const AddProceedingModalInline = ({ isOpen, onClose, onSave, caseId }) => {
     }
 
     setIsSubmitting(true);
-    
+
     const submitData = {
       caseId: caseId,
       createdBy: formData.createdBy,
@@ -1020,7 +1034,7 @@ const AddProceedingModalInline = ({ isOpen, onClose, onSave, caseId }) => {
       date: formData.date,
       attachment: formData.attachment || null
     };
-    
+
     if (typeof onSave === 'function') {
       onSave(submitData);
     } else {
@@ -1245,6 +1259,12 @@ const AddPartyModalInline = ({ isOpen, onClose, onSave, caseId }) => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (isOpen) {
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
+
   const partyTypes = [
     'Appellant(s)',
     'Defendant(s)',
@@ -1262,7 +1282,7 @@ const AddPartyModalInline = ({ isOpen, onClose, onSave, caseId }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.type) {
       toast.error('Please select party type');
       return;
@@ -1273,7 +1293,7 @@ const AddPartyModalInline = ({ isOpen, onClose, onSave, caseId }) => {
     }
 
     setIsSubmitting(true);
-    
+
     const submitData = {
       caseId: caseId,
       type: formData.type,
@@ -1284,7 +1304,7 @@ const AddPartyModalInline = ({ isOpen, onClose, onSave, caseId }) => {
       address: formData.address || '-',
       createdBy: 'Current User',
     };
-    
+
     if (typeof onSave === 'function') {
       onSave(submitData);
     } else {
@@ -1480,11 +1500,11 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, title, message }) => {
 // ============================================
 // MAIN CASE DETAIL MODAL
 // ============================================
-const CaseDetailModal = ({ 
-  isOpen, 
-  case: caseItemProp, 
-  onClose, 
-  onStatusChange, 
+const CaseDetailModal = ({
+  isOpen,
+  case: caseItemProp,
+  onClose,
+  onStatusChange,
   onEdit,
   onDelete,
   onDeleteComplete,
@@ -1501,7 +1521,36 @@ const CaseDetailModal = ({
   onAddParty,
   onUpdateParty,
   onDeleteParty,
+  isAssociate = false,
+  associates = [],
+  currentUser = null,
 }) => {
+  const effectiveUser = useMemo(() => {
+    if (currentUser) return currentUser;
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  }, [currentUser]);
+
+  const effectiveIsAssociate = isAssociate || ['associate', 'attorney'].includes((effectiveUser?.role || '').toLowerCase());
+
+  const [associatesList, setAssociatesList] = useState(associates);
+  const [isAssigningAssociate, setIsAssigningAssociate] = useState(false);
+
+  useEffect(() => {
+    if (associates && associates.length > 0) {
+      setAssociatesList(associates);
+    } else if (isOpen && !effectiveIsAssociate) {
+      associateAPI.getAll().then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setAssociatesList(res.data);
+        }
+      }).catch(() => {});
+    }
+  }, [associates, isOpen, effectiveIsAssociate]);
+
   const [showClosePopup, setShowClosePopup] = useState(false);
   const [activeTab, setActiveTab] = useState('details');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -1533,15 +1582,15 @@ const CaseDetailModal = ({
   // Everything below keeps using `caseItem` exactly as before — no other
   // reference changes are required anywhere else in the file.
   const caseItem = internalCaseItem;
-  
+
   // ✅ CHANGE 1: Add activeTabRef to preserve tab across re-renders
   const activeTabRef = useRef('details');
-  
+
   // Add local state to track data directly
   const [localProceedings, setLocalProceedings] = useState([]);
   const [localComments, setLocalComments] = useState([]);
   const [localParties, setLocalParties] = useState([]);
-  
+
   // Proceeding states
   const [showProceedingForm, setShowProceedingForm] = useState(false);
   const [showEditProceedingForm, setShowEditProceedingForm] = useState(false);
@@ -1625,7 +1674,7 @@ const CaseDetailModal = ({
 
   // Get case ID
   const caseId = caseItem?._id || caseItem?.id || caseItem?.caseId;
-  
+
   const partyTypes = [
     'Appellant(s)',
     'Defendant(s)',
@@ -1789,55 +1838,55 @@ const CaseDetailModal = ({
     // ✅ Save current tab before refresh
     const currentTab = activeTabRef.current;
     console.log('📌 Current tab before refresh:', currentTab);
-    
+
     setIsRefreshing(true);
-    
+
     try {
       // ✅ First, call parent's onRefresh if available
       if (typeof onRefresh === 'function') {
         await onRefresh();
         console.log('✅ Parent refresh completed');
       }
-      
+
       // ✅ Always fetch fresh data from API to ensure we have latest
       const caseIdStr = caseItem?._id || caseItem?.id || caseItem?.caseId;
-      
+
       if (caseIdStr) {
         console.log('🔄 Fetching fresh data for case:', caseIdStr);
-        
+
         const [partiesRes, commentsRes, proceedingsRes] = await Promise.all([
           api.get('/parties'),
           api.get('/comments'),
           api.get('/proceedings')
         ]);
-        
+
         const freshParties = partiesRes.data?.data || partiesRes.data || [];
         const freshComments = commentsRes.data?.data || commentsRes.data || [];
         const freshProceedings = proceedingsRes.data?.data || proceedingsRes.data || [];
-        
+
         // ✅ Filter data for this case
         const caseIdStrForFilter = String(caseIdStr || '');
-        
+
         const filteredParties = freshParties.filter(p => {
           const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
           return pCaseId === caseIdStrForFilter;
         });
-        
+
         const filteredComments = freshComments.filter(c => {
           const cCaseId = c.caseId?.toString ? c.caseId.toString() : String(c.caseId || '');
           return cCaseId === caseIdStrForFilter;
         });
-        
+
         const filteredProceedings = freshProceedings.filter(p => {
           const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
           return pCaseId === caseIdStrForFilter;
         });
-        
+
         // ✅ Update local state directly
         setLocalParties(filteredParties);
         setLocalComments(filteredComments);
         setLocalProceedings(filteredProceedings);
-        
+
         // Update global state
         if (typeof window !== 'undefined') {
           window.__allParties = freshParties;
@@ -1847,13 +1896,13 @@ const CaseDetailModal = ({
           window.__caseComments = filteredComments;
           window.__caseProceedings = filteredProceedings;
         }
-        
+
         console.log('✅ Fresh data fetched - Parties:', filteredParties.length, 'Comments:', filteredComments.length, 'Proceedings:', filteredProceedings.length);
       }
-      
+
       // ✅ Force re-render
       setRefreshTrigger(prev => prev + 1);
-      
+
       return true;
     } catch (error) {
       console.error('❌ Refresh error:', error);
@@ -1877,12 +1926,12 @@ const CaseDetailModal = ({
   const caseProceedings = useMemo(() => {
     const caseIdFromItem = caseItem?._id || caseItem?.id || caseItem?.caseId || '';
     const caseIdStr = String(caseIdFromItem || '');
-    
+
     // ✅ Use local state first, then props as fallback
     const dataSource = localProceedings.length > 0 ? localProceedings : proceedings;
-    
+
     if (dataSource.length === 0) return [];
-    
+
     return dataSource.filter(p => {
       const pCaseId = p.caseId || p.case_id || p.case?._id || p.case?.id;
       const pCaseIdStr = String(pCaseId || '');
@@ -1893,12 +1942,12 @@ const CaseDetailModal = ({
   const caseComments = useMemo(() => {
     const caseIdFromItem = caseItem?._id || caseItem?.id || caseItem?.caseId || '';
     const caseIdStr = String(caseIdFromItem || '');
-    
+
     // ✅ Use local state first, then props as fallback
     const dataSource = localComments.length > 0 ? localComments : comments;
-    
+
     if (dataSource.length === 0) return [];
-    
+
     return dataSource.filter(c => {
       const cCaseId = c.caseId || c.case_id || c.case?._id || c.case?.id;
       const cCaseIdStr = String(cCaseId || '');
@@ -1909,12 +1958,12 @@ const CaseDetailModal = ({
   const caseParties = useMemo(() => {
     const caseIdFromItem = caseItem?._id || caseItem?.id || caseItem?.caseId || '';
     const caseIdStr = String(caseIdFromItem || '');
-    
+
     // ✅ Use local state first, then props as fallback
     const dataSource = localParties.length > 0 ? localParties : parties;
-    
+
     if (dataSource.length === 0) return [];
-    
+
     return dataSource.filter(p => {
       const pCaseId = p.caseId || p.case_id || p.case?._id || p.case?.id;
       if (!pCaseId || pCaseId === null || pCaseId === 'null' || pCaseId === 'undefined') {
@@ -1931,7 +1980,7 @@ const CaseDetailModal = ({
   const filteredProceedings = useMemo(() => {
     if (!proceedingSearch.trim()) return caseProceedings;
     const search = proceedingSearch.toLowerCase().trim();
-    return caseProceedings.filter(p => 
+    return caseProceedings.filter(p =>
       p.createdBy?.toLowerCase().includes(search) ||
       p.progress?.toLowerCase().includes(search) ||
       p.status?.toLowerCase().includes(search)
@@ -1941,7 +1990,7 @@ const CaseDetailModal = ({
   const filteredComments = useMemo(() => {
     if (!commentSearch.trim()) return caseComments;
     const search = commentSearch.toLowerCase().trim();
-    return caseComments.filter(c => 
+    return caseComments.filter(c =>
       c.remarks?.toLowerCase().includes(search) ||
       c.requestToClientDepartment?.toLowerCase().includes(search) ||
       c.clientDepartments?.toLowerCase().includes(search) ||
@@ -1952,7 +2001,7 @@ const CaseDetailModal = ({
   const filteredParties = useMemo(() => {
     if (!partySearch.trim()) return caseParties;
     const search = partySearch.toLowerCase().trim();
-    return caseParties.filter(p => 
+    return caseParties.filter(p =>
       p.name?.toLowerCase().includes(search) ||
       p.type?.toLowerCase().includes(search) ||
       p.phone?.includes(search) ||
@@ -1968,27 +2017,27 @@ const CaseDetailModal = ({
       e.preventDefault();
       e.stopPropagation();
     }
-    
+
     if (!attachment) {
       toast.error('No attachment data found');
       return;
     }
-    
+
     console.log('🔍 Viewing attachment:', attachment);
-    
+
     const fileName = attachment.fileName || attachment.name || 'File';
     let fileUrl = attachment.fileUrl || attachment.url || attachment.path || '';
     let fileSize = attachment.fileSize || attachment.size || 0;
     let description = attachment.description || attachment.desc || '';
-    
+
     if (!fileUrl || fileUrl.startsWith('/')) {
       const cleanFileName = fileName.split('/').pop();
       fileUrl = `http://localhost:5000/uploads/${cleanFileName}`;
     }
-    
+
     console.log('📎 Final URL:', fileUrl);
     console.log('📎 Final fileName:', fileName);
-    
+
     setSelectedAttachment({
       fileName: fileName,
       fileUrl: fileUrl,
@@ -2015,7 +2064,7 @@ const CaseDetailModal = ({
 
     try {
       console.log(`🗑️ Deleting attachment: ${attachmentType} from case: ${caseItem._id}`);
-      
+
       const updateData = {
         [attachmentType]: '',
         [`${attachmentType}Url`]: null,
@@ -2024,13 +2073,13 @@ const CaseDetailModal = ({
           [attachmentType]: ''
         }
       };
-      
+
       Object.keys(updateData).forEach(key => {
         if (updateData[key] === undefined) {
           delete updateData[key];
         }
       });
-      
+
       const token = localStorage.getItem('token');
       const response = await fetch(`http://localhost:5000/api/cases/${caseItem._id}`, {
         method: 'PATCH',
@@ -2040,9 +2089,9 @@ const CaseDetailModal = ({
         },
         body: JSON.stringify(updateData),
       });
-      
+
       const result = await response.json();
-      
+
       if (response.ok && result.success) {
         // ✅ Update the internal snapshot immediately so the UI reflects
         // the deletion without depending on the parent's refresh timing
@@ -2059,10 +2108,10 @@ const CaseDetailModal = ({
         if (onRefresh && typeof onRefresh === 'function') {
           onRefresh();
         }
-        
+
         setSelectedAttachment(null);
         setViewAttachmentModal(false);
-        
+
         toast.success(`${attachmentType.replace(/([A-Z])/g, ' $1').trim()} deleted successfully!`);
       } else {
         toast.error(result.error || 'Failed to delete attachment');
@@ -2078,13 +2127,13 @@ const CaseDetailModal = ({
   // ============================================
   const handleAddProceedingSubmit = async (data) => {
     setShowProceedingForm(false);
-    
+
     const addFn = getAddProceedingFn();
     if (typeof addFn !== 'function') {
       toast.error('Cannot add proceeding: function not available');
       return;
     }
-    
+
     try {
       const proceedingData = {
         caseId: caseId,
@@ -2095,9 +2144,9 @@ const CaseDetailModal = ({
         date: data.date || new Date().toISOString().split('T')[0],
         attachment: data.attachment || null
       };
-      
+
       const result = await addFn(proceedingData);
-      
+
       // ✅ Optimistically add to local state immediately so it shows up
       // right away, without depending on (or being disrupted by) the
       // background refresh below.
@@ -2107,14 +2156,14 @@ const CaseDetailModal = ({
         ...(savedProceeding && typeof savedProceeding === 'object' ? savedProceeding : {}),
         _id: savedProceeding?._id || savedProceeding?.id || `temp-${Date.now()}`
       };
-      
+
       setLocalProceedings(prev => {
         const exists = prev.some(p => (p._id || p.id) === proceedingToAdd._id);
         return exists ? prev : [...prev, proceedingToAdd];
       });
-      
+
       toast.success('Proceeding added successfully!');
-      
+
       // Background sync with the server (does not block/hide the item we
       // already added above, and does not affect the open modal/tab)
       refreshData();
@@ -2130,12 +2179,12 @@ const CaseDetailModal = ({
   const handleEditProceedingSubmit = async (e) => {
     e.preventDefault();
     const id = editingProceeding?._id || editingProceeding?.id;
-    
+
     if (!id) {
       toast.error('Proceeding ID not found');
       return;
     }
-    
+
     try {
       let result;
       if (typeof onUpdateProceeding === 'function') {
@@ -2145,17 +2194,17 @@ const CaseDetailModal = ({
       } else {
         result = await api.put(`/proceedings/${id}`, editProceedingFormData);
       }
-      
+
       // ✅ Optimistically update the local record immediately
       setLocalProceedings(prev => prev.map(p => {
         const pId = p._id || p.id;
         return pId === id ? { ...p, ...editProceedingFormData } : p;
       }));
-      
+
       setShowEditProceedingForm(false);
       setEditingProceeding(null);
       toast.success('Proceeding updated successfully!');
-      
+
       // Background sync with the server
       refreshData();
     } catch (error) {
@@ -2207,20 +2256,20 @@ const CaseDetailModal = ({
   // ============================================
   const handleAddCommentSubmit = async (data) => {
     setShowCommentForm(false);
-    
+
     const caseIdStr = caseId?.toString ? caseId.toString() : caseId;
-    
+
     if (!caseIdStr || caseIdStr === 'null' || caseIdStr === 'undefined') {
       toast.error('Case ID is missing. Please refresh and try again.');
       return;
     }
-    
+
     const addFn = getAddCommentFn();
     if (typeof addFn !== 'function') {
       toast.error('Cannot add comment: function not available');
       return;
     }
-    
+
     try {
       const commentData = {
         caseId: caseIdStr,
@@ -2231,9 +2280,9 @@ const CaseDetailModal = ({
         status: data.status || 'Select Status',
         date: new Date().toISOString().split('T')[0]
       };
-      
+
       const result = await addFn(commentData);
-      
+
       // ✅ Optimistically update local state immediately
       const savedComment = (result && (result.data || result)) || {};
       const commentToAdd = {
@@ -2241,17 +2290,17 @@ const CaseDetailModal = ({
         ...(savedComment && typeof savedComment === 'object' ? savedComment : {}),
         _id: savedComment?._id || savedComment?.id || `temp-${Date.now()}`
       };
-      
+
       setLocalComments(prev => {
         const exists = prev.some(c => (c._id || c.id) === commentToAdd._id);
         return exists ? prev : [...prev, commentToAdd];
       });
-      
+
       toast.success('✅ Comment added successfully!');
-      
+
       // Background sync with the server
       refreshData();
-      
+
     } catch (error) {
       console.error('❌ Error adding comment:', error);
       toast.error(error.message || 'Failed to add comment');
@@ -2278,12 +2327,12 @@ const CaseDetailModal = ({
   const handleEditCommentSubmit = async (e) => {
     e.preventDefault();
     const id = editingComment?._id || editingComment?.id;
-    
+
     if (!id) {
       toast.error('Comment ID not found');
       return;
     }
-    
+
     try {
       let result;
       if (typeof onUpdateComment === 'function') {
@@ -2293,17 +2342,17 @@ const CaseDetailModal = ({
       } else {
         result = await api.put(`/comments/${id}`, editCommentFormData);
       }
-      
+
       // ✅ Optimistically update the local record immediately
       setLocalComments(prev => prev.map(c => {
         const cId = c._id || c.id;
         return cId === id ? { ...c, ...editCommentFormData } : c;
       }));
-      
+
       setShowEditCommentForm(false);
       setEditingComment(null);
       toast.success('Comment updated successfully!');
-      
+
       // Background sync with the server
       refreshData();
     } catch (error) {
@@ -2316,13 +2365,13 @@ const CaseDetailModal = ({
   // ============================================
   const handleAddPartySubmit = async (data) => {
     setShowAddPartyForm(false);
-    
+
     const addFn = getAddPartyFn();
     if (typeof addFn !== 'function') {
       toast.error('Cannot add party: function not available');
       return;
     }
-    
+
     try {
       const partyData = {
         caseId: caseId,
@@ -2334,9 +2383,9 @@ const CaseDetailModal = ({
         address: data.address || '-',
         createdBy: data.createdBy || 'Current User'
       };
-      
+
       const result = await addFn(partyData);
-      
+
       // ✅ Optimistically update local state immediately
       const savedParty = (result && (result.data || result)) || {};
       const partyToAdd = {
@@ -2344,14 +2393,14 @@ const CaseDetailModal = ({
         ...(savedParty && typeof savedParty === 'object' ? savedParty : {}),
         _id: savedParty?._id || savedParty?.id || `temp-${Date.now()}`
       };
-      
+
       setLocalParties(prev => {
         const exists = prev.some(p => (p._id || p.id) === partyToAdd._id);
         return exists ? prev : [...prev, partyToAdd];
       });
-      
+
       toast.success('✅ Party added successfully!');
-      
+
       // Background sync with the server
       refreshData();
     } catch (error) {
@@ -2365,20 +2414,20 @@ const CaseDetailModal = ({
       toast.error('No party data found');
       return;
     }
-    
+
     const partyId = party._id || party.id || party.partyId;
-    
+
     if (!partyId) {
       toast.error('Party ID not found');
       return;
     }
-    
+
     const partyWithId = {
       ...party,
       id: partyId,
       _id: partyId
     };
-    
+
     const formData = {
       type: partyWithId.type || '',
       name: partyWithId.name || '',
@@ -2388,7 +2437,7 @@ const CaseDetailModal = ({
       address: partyWithId.address || '',
       createdBy: partyWithId.createdBy || '',
     };
-    
+
     setEditingParty(partyWithId);
     setEditPartyFormData(formData);
     setShowEditPartyForm(true);
@@ -2400,14 +2449,14 @@ const CaseDetailModal = ({
 
   const handleEditPartySubmit = async (e) => {
     e.preventDefault();
-    
+
     let id = editingParty?._id || editingParty?.id || editingParty?.partyId;
-    
+
     if (!id) {
       toast.error('Party ID not found');
       return;
     }
-    
+
     const updateData = {
       id: id,
       _id: id,
@@ -2420,10 +2469,10 @@ const CaseDetailModal = ({
       address: editPartyFormData.address || editingParty?.address || '-',
       createdBy: editPartyFormData.createdBy || editingParty?.createdBy || 'Current User'
     };
-    
+
     try {
       let result;
-      
+
       if (typeof onUpdateParty === 'function') {
         result = await onUpdateParty(updateData);
       } else if (typeof window.__handleUpdateParty === 'function') {
@@ -2432,20 +2481,20 @@ const CaseDetailModal = ({
         const response = await api.put(`/parties/${id}`, updateData);
         result = response.data;
       }
-      
+
       // ✅ Optimistically update the local record immediately
       setLocalParties(prev => prev.map(p => {
         const pId = p._id || p.id;
         return pId === id ? { ...p, ...updateData } : p;
       }));
-      
+
       setShowEditPartyForm(false);
       setEditingParty(null);
       toast.success('Party updated successfully!');
-      
+
       // Background sync with the server
       refreshData();
-      
+
     } catch (error) {
       toast.error(error.message || 'Failed to update party');
     }
@@ -2465,10 +2514,10 @@ const CaseDetailModal = ({
       toast.error('ID not found');
       return;
     }
-    
+
     try {
       let deleteFn = null;
-      
+
       if (deleteTargetType === 'proceeding') {
         deleteFn = onDeleteProceeding || window.__handleDeleteProceeding;
       } else if (deleteTargetType === 'comment') {
@@ -2482,14 +2531,14 @@ const CaseDetailModal = ({
         setDeleteTargetType('');
         return;
       }
-      
+
       if (typeof deleteFn !== 'function') {
         toast.error(`Delete function not available for ${deleteTargetType}`);
         return;
       }
-      
+
       await deleteFn(deleteTargetId);
-      
+
       // ✅ Optimistically remove from local state immediately
       if (deleteTargetType === 'proceeding') {
         setLocalProceedings(prev => prev.filter(p => (p._id || p.id) !== deleteTargetId));
@@ -2498,12 +2547,12 @@ const CaseDetailModal = ({
       } else if (deleteTargetType === 'party') {
         setLocalParties(prev => prev.filter(p => (p._id || p.id) !== deleteTargetId));
       }
-      
+
       setDeleteModalOpen(false);
       setDeleteTargetId(null);
       setDeleteTargetType('');
       toast.success(`${deleteTargetType} deleted successfully!`);
-      
+
       // Background sync with the server
       refreshData();
     } catch (error) {
@@ -2564,8 +2613,64 @@ const CaseDetailModal = ({
   const StatusIcon = statusInfo.icon;
 
   const handleStatusChange = (newStatus) => {
+    if (effectiveIsAssociate) return;
     if (onStatusChange && caseId) {
       onStatusChange(caseId, newStatus);
+    }
+  };
+
+  const selectedAssociateId = useMemo(() => {
+    if (!caseItem) return '';
+    if (caseItem.assignedToUser) {
+      return String(caseItem.assignedToUser._id || caseItem.assignedToUser);
+    }
+    const nameVal = caseItem.assignedTo || '';
+    if (!nameVal || nameVal === 'N/A') return '';
+    if (effectiveUser && effectiveUser.name === nameVal) {
+      return String(effectiveUser.id || effectiveUser._id || '');
+    }
+    const matched = associatesList.find((a) => a.name === nameVal);
+    return matched ? String(matched.id || matched._id || '') : '';
+  }, [caseItem, effectiveUser, associatesList]);
+
+  const handleAssignAssociate = async (selectedId) => {
+    if (!caseId || effectiveIsAssociate) return;
+    const selfId = effectiveUser?.id || effectiveUser?._id ? String(effectiveUser.id || effectiveUser._id) : '';
+    let assignedName = 'N/A';
+
+    if (selectedId) {
+      if (selfId && selectedId === selfId) {
+        assignedName = effectiveUser?.name || 'Admin';
+      } else {
+        const found = associatesList.find((a) => String(a.id || a._id) === selectedId);
+        assignedName = found?.name || 'N/A';
+      }
+    }
+
+    setIsAssigningAssociate(true);
+    try {
+      const response = await api.patch(`/cases/${caseId}`, {
+        assignedToUser: selectedId || null,
+        assignedTo: assignedName,
+      });
+
+      if (response && response.success) {
+        setInternalCaseItem((prev) => ({
+          ...prev,
+          assignedToUser: selectedId || '',
+          assignedTo: assignedName,
+        }));
+        toast.success(selectedId ? `Case assigned to ${assignedName}` : 'Case assignment removed');
+        if (onRefresh) await onRefresh();
+        if (window.__handleRefresh) await window.__handleRefresh();
+      } else {
+        toast.error(response?.error || 'Failed to assign associate');
+      }
+    } catch (error) {
+      console.error('Error assigning associate:', error);
+      toast.error(error?.response?.data?.error || 'Failed to assign associate');
+    } finally {
+      setIsAssigningAssociate(false);
     }
   };
 
@@ -2595,21 +2700,21 @@ const CaseDetailModal = ({
   // HELPER FUNCTIONS FOR STATUS COLORS
   // ============================================
   const getProceedingStatusColor = (status) => {
-    if (status?.toLowerCase().includes('adjournment')) 
+    if (status?.toLowerCase().includes('adjournment'))
       return 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20';
-    if (status?.toLowerCase().includes('decision')) 
+    if (status?.toLowerCase().includes('decision'))
       return 'bg-[#22C55E]/10 text-[#22C55E] border-[#22C55E]/20';
-    if (status?.toLowerCase().includes('dismissed')) 
+    if (status?.toLowerCase().includes('dismissed'))
       return 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/20';
     return 'bg-[#3282B8]/10 text-[#0F4C75] border-[#3282B8]/20';
   };
 
   const getCommentStatusColor = (status) => {
-    if (status === 'Completed') 
+    if (status === 'Completed')
       return 'bg-[#22C55E]/10 text-[#22C55E] border-[#22C55E]/20';
-    if (status === 'In Progress') 
+    if (status === 'In Progress')
       return 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20';
-    if (status === 'Closed') 
+    if (status === 'Closed')
       return 'bg-[#6B7280]/10 text-[#6B7280] border-[#6B7280]/20';
     return 'bg-[#3282B8]/10 text-[#0F4C75] border-[#3282B8]/20';
   };
@@ -2744,10 +2849,10 @@ const CaseDetailModal = ({
           <div className="flex-1 min-w-0">
             <p className="text-[10px] text-[#6B7280] font-medium uppercase tracking-wider">Next Date of Hearing</p>
             <p className="text-base font-semibold text-[#1B262C] truncate">
-              {caseItem.nextDateOfHearing ? formatDate(caseItem.nextDateOfHearing) : 
-               caseItem.nextDate ? formatDate(caseItem.nextDate) : 
-               caseItem.courtDetails?.nextDate ? formatDate(caseItem.courtDetails.nextDate) : 
-               'N/A'}
+              {caseItem.nextDateOfHearing ? formatDate(caseItem.nextDateOfHearing) :
+                caseItem.nextDate ? formatDate(caseItem.nextDate) :
+                  caseItem.courtDetails?.nextDate ? formatDate(caseItem.courtDetails.nextDate) :
+                    'N/A'}
             </p>
           </div>
         </div>
@@ -2779,7 +2884,7 @@ const CaseDetailModal = ({
             {/* Copy of Summon */}
             {(caseItem.copyOfSummon || caseItem.attachments?.copyOfSummon) && (
               <div className="flex items-center justify-between px-4 py-3 hover:bg-[#F8FAFC] transition-all duration-200 group">
-                <div 
+                <div
                   onClick={(e) => {
                     const fileName = caseItem.copyOfSummon || caseItem.attachments?.copyOfSummon;
                     const fileUrl = caseItem.copyOfSummonUrl || caseItem.attachments?.copyOfSummonUrl || `/uploads/${fileName}`;
@@ -2823,6 +2928,7 @@ const CaseDetailModal = ({
                   >
                     <FaEye className="text-sm" />
                   </button>
+                  {!effectiveIsAssociate && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2835,6 +2941,7 @@ const CaseDetailModal = ({
                   >
                     <FaTrash className="text-sm" />
                   </button>
+                  )}
                 </div>
               </div>
             )}
@@ -2842,7 +2949,7 @@ const CaseDetailModal = ({
             {/* Copy of Plaint */}
             {(caseItem.copyOfPlaint || caseItem.attachments?.copyOfPlaint) && (
               <div className="flex items-center justify-between px-4 py-3 hover:bg-[#F8FAFC] transition-all duration-200 group">
-                <div 
+                <div
                   onClick={(e) => {
                     const fileName = caseItem.copyOfPlaint || caseItem.attachments?.copyOfPlaint;
                     const fileUrl = caseItem.copyOfPlaintUrl || caseItem.attachments?.copyOfPlaintUrl || `/uploads/${fileName}`;
@@ -2886,6 +2993,7 @@ const CaseDetailModal = ({
                   >
                     <FaEye className="text-sm" />
                   </button>
+                  {!effectiveIsAssociate && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2898,6 +3006,7 @@ const CaseDetailModal = ({
                   >
                     <FaTrash className="text-sm" />
                   </button>
+                  )}
                 </div>
               </div>
             )}
@@ -2905,7 +3014,7 @@ const CaseDetailModal = ({
             {/* Relevant Departmental Record */}
             {(caseItem.relevantDepartmentalRecord || caseItem.attachments?.relevantDepartmentalRecord) && (
               <div className="flex items-center justify-between px-4 py-3 hover:bg-[#F8FAFC] transition-all duration-200 group">
-                <div 
+                <div
                   onClick={(e) => {
                     const fileName = caseItem.relevantDepartmentalRecord || caseItem.attachments?.relevantDepartmentalRecord;
                     const fileUrl = caseItem.relevantDepartmentalRecordUrl || caseItem.attachments?.relevantDepartmentalRecordUrl || `/uploads/${fileName}`;
@@ -2949,6 +3058,7 @@ const CaseDetailModal = ({
                   >
                     <FaEye className="text-sm" />
                   </button>
+                  {!effectiveIsAssociate && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2961,6 +3071,7 @@ const CaseDetailModal = ({
                   >
                     <FaTrash className="text-sm" />
                   </button>
+                  )}
                 </div>
               </div>
             )}
@@ -3042,8 +3153,48 @@ const CaseDetailModal = ({
         </div>
       )}
 
+      {!effectiveIsAssociate && (
+        <div className="bg-white rounded-xl border border-[#BBE1FA]/30 p-4 shadow-sm w-full">
+          <div className="flex items-center justify-between gap-3 mb-3 pb-2 border-b border-[#BBE1FA]/40">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] rounded-lg">
+                <FaUserTie className="text-white" />
+              </div>
+              <h3 className="text-sm font-semibold text-[#1B262C] uppercase tracking-wider">Add Associate</h3>
+            </div>
+            {caseItem.assignedTo && caseItem.assignedTo !== 'N/A' && (
+              <span className="text-xs px-2.5 py-1 bg-[#3282B8]/10 text-[#0F4C75] rounded-full border border-[#3282B8]/20 font-medium">
+                Assigned: {caseItem.assignedTo}
+              </span>
+            )}
+          </div>
+          <select
+            value={selectedAssociateId}
+            disabled={isAssigningAssociate}
+            onChange={(e) => handleAssignAssociate(e.target.value)}
+            className="w-full px-4 py-2.5 border border-[#BBE1FA] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#3282B8] focus:border-transparent transition-all duration-200 bg-white text-[#1B262C] text-sm disabled:opacity-60"
+          >
+            <option value="">-- Select Associate --</option>
+            {effectiveUser && (effectiveUser.id || effectiveUser._id) && (
+              <option value={String(effectiveUser.id || effectiveUser._id)}>
+                {effectiveUser.name || 'Admin'} (Self)
+              </option>
+            )}
+            {associatesList.map((assoc) => {
+              const assocId = String(assoc.id || assoc._id || '');
+              if (!assocId) return null;
+              return (
+                <option key={assocId} value={assocId}>
+                  {assoc.name}{assoc.associateId ? ` (#${assoc.associateId})` : ''}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-3 pt-4 border-t border-[#BBE1FA]/40 w-full">
-        {caseItem.status !== 'closed' && onStatusChange && (
+        {!effectiveIsAssociate && caseItem.status !== 'closed' && onStatusChange && (
           <button
             onClick={() => handleStatusChange('closed')}
             className="flex-1 min-w-[120px] px-5 py-2.5 bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white rounded-xl font-medium hover:shadow-lg hover:shadow-[#0F4C75]/25 transition-all duration-200"
@@ -3052,7 +3203,7 @@ const CaseDetailModal = ({
             <FaGavelIcon className="inline mr-2" /> Close Case
           </button>
         )}
-        <button 
+        <button
           onClick={handleCloseClick}
           className="flex-1 min-w-[120px] px-5 py-2.5 bg-[#F0F4F8] text-[#1B262C] border border-[#BBE1FA] rounded-xl font-medium hover:bg-[#BBE1FA]/50 transition-all duration-200"
           type="button"
@@ -3069,7 +3220,7 @@ const CaseDetailModal = ({
   return (
     <>
       {/* Main Modal */}
-      <div 
+      <div
         className="fixed inset-0 bg-[#1B262C]/70 backdrop-blur-sm z-50 flex items-center justify-center"
         onClick={(e) => {
           if (e.target === e.currentTarget) {
@@ -3077,15 +3228,15 @@ const CaseDetailModal = ({
           }
         }}
       >
-        <div 
+        <div
           className="w-screen h-screen bg-[#F8FAFC] overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
-          
+
           {/* HEADER */}
           <div className="w-full px-6 py-4 border-b border-[#BBE1FA]/40 bg-white flex-shrink-0 relative">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1B262C] via-[#0F4C75] to-[#3282B8]"></div>
-            
+
             <div className="flex items-start justify-between w-full pt-1">
               <div className="flex items-center gap-4 flex-1 min-w-0">
                 <div className="flex-shrink-0">
@@ -3119,9 +3270,9 @@ const CaseDetailModal = ({
                   </div>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-2 flex-shrink-0 ml-4">
-                <button 
+                <button
                   onClick={handleCloseClick}
                   className="p-2 text-[#9CA3AF] hover:text-[#1B262C] hover:bg-[#3282B8]/10 rounded-xl transition-all duration-200"
                   title="Close"
@@ -3140,11 +3291,10 @@ const CaseDetailModal = ({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-3 text-sm font-medium transition-all duration-200 border-b-2 whitespace-nowrap ${
-                    activeTab === tab.id
-                      ? 'border-[#3282B8] text-[#0F4C75]'
-                      : 'border-transparent text-[#6B7280] hover:text-[#1B262C] hover:border-[#BBE1FA]'
-                  }`}
+                  className={`px-4 py-3 text-sm font-medium transition-all duration-200 border-b-2 whitespace-nowrap ${activeTab === tab.id
+                    ? 'border-[#3282B8] text-[#0F4C75]'
+                    : 'border-transparent text-[#6B7280] hover:text-[#1B262C] hover:border-[#BBE1FA]'
+                    }`}
                   type="button"
                 >
                   {tab.label}
@@ -3155,7 +3305,7 @@ const CaseDetailModal = ({
 
           {/* CONTENT */}
           <div className="flex-1 w-full overflow-y-auto scrollbar-hide bg-[#F8FAFC] p-6">
-            
+
             {/* DETAILS TAB */}
             {activeTab === 'details' && renderDetails()}
 
@@ -3200,10 +3350,10 @@ const CaseDetailModal = ({
                       <div className="col-span-1 text-center">Date</div>
                       <div className="col-span-1 text-center">Actions</div>
                     </div>
-                    
+
                     <div className="divide-y divide-[#BBE1FA]/20">
                       {filteredProceedings.map((p, idx) => (
-                        <div 
+                        <div
                           key={p._id || p.id || idx}
                           className="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-[#F0F4F8] transition-all items-center text-sm cursor-pointer min-h-[52px]"
                           onClick={() => {
@@ -3302,10 +3452,10 @@ const CaseDetailModal = ({
                       <div className="col-span-1 text-center">Date</div>
                       <div className="col-span-1 text-center">Actions</div>
                     </div>
-                    
+
                     <div className="divide-y divide-[#BBE1FA]/20">
                       {filteredComments.map((c, idx) => (
-                        <div 
+                        <div
                           key={c._id || c.id || idx}
                           className="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-[#F0F4F8] transition-all items-center text-sm min-h-[52px]"
                         >
@@ -3398,10 +3548,10 @@ const CaseDetailModal = ({
                       <div className="col-span-1 text-center">CNIC</div>
                       <div className="col-span-1 text-center">Actions</div>
                     </div>
-                    
+
                     <div className="divide-y divide-[#BBE1FA]/20">
                       {filteredParties.map((p, idx) => (
-                        <div 
+                        <div
                           key={p._id || p.id || idx}
                           className="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-[#F0F4F8] transition-all items-center text-sm min-h-[52px]"
                         >
@@ -3959,7 +4109,7 @@ const CaseDetailModal = ({
         onConfirm={handleDeleteConfirmed}
         title={deleteTargetType === 'attachment' ? 'Delete Attachment?' : `Delete ${deleteTargetType}?`}
         message={
-          deleteTargetType === 'attachment' 
+          deleteTargetType === 'attachment'
             ? 'Are you sure you want to delete this attachment? This action cannot be undone.'
             : 'This action cannot be undone. Are you sure you want to delete this?'
         }
@@ -4063,7 +4213,7 @@ const CaseDetailModal = ({
 
       {/* ===== CLOSE POPUP ===== */}
       {showClosePopup && (
-        <div 
+        <div
           className="fixed inset-0 bg-[#1B262C]/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -4079,14 +4229,14 @@ const CaseDetailModal = ({
               <h3 className="text-lg font-bold text-[#1B262C] mb-2">Close Case View</h3>
               <p className="text-[#6B7280] text-sm mb-6">Are you sure you want to close this case view?</p>
               <div className="flex gap-3">
-                <button 
+                <button
                   onClick={cancelClose}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-[#6B7280] bg-[#F0F4F8] rounded-xl hover:bg-[#E5E7EB] transition-all"
                   type="button"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   onClick={confirmClose}
                   className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#0F4C75] rounded-xl hover:bg-[#1B262C] transition-all flex items-center justify-center gap-2"
                   type="button"

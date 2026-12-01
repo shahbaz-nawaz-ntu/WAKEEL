@@ -4,6 +4,12 @@ import Case from '../models/Case.js';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import {
+  isAssociateRole,
+  isCaseAssignedToUser,
+  getAssignedCaseIds,
+  canUserAccessCaseId,
+} from '../utils/caseAccess.js';
 
 // ✅ Get __dirname in ES modules
 const __filename = fileURLToPath(import.meta.url);
@@ -19,8 +25,19 @@ const PROCEEDINGS_DIR = path.join(UPLOADS_DIR, 'proceedings');
 export const getAllProceedings = async (req, res) => {
   try {
     console.log('📋 Fetching all proceedings...');
-    
-    const proceedings = await Proceeding.find()
+
+    let query = {};
+    if (isAssociateRole(req.user)) {
+      const assignedCaseIds = await getAssignedCaseIds(req.user);
+      query = {
+        $or: [
+          { caseId: { $in: assignedCaseIds } },
+          { userId: req.user._id },
+        ],
+      };
+    }
+
+    const proceedings = await Proceeding.find(query)
       .sort({ createdAt: -1 });
 
     console.log(`✅ Found ${proceedings.length} proceedings`);
@@ -54,6 +71,14 @@ export const getProceedingsByCase = async (req, res) => {
   try {
     const { caseId } = req.params;
     console.log(`📋 Fetching proceedings for case: ${caseId}`);
+
+    const hasAccess = await canUserAccessCaseId(caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
 
     const proceedings = await Proceeding.find({ caseId })
       .sort({ createdAt: -1 });
@@ -96,6 +121,14 @@ export const getProceeding = async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Proceeding not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
 
@@ -148,6 +181,13 @@ export const createProceeding = async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Case not found'
+      });
+    }
+
+    if (isAssociateRole(req.user) && !isCaseAssignedToUser(caseExists, req.user)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
 
@@ -206,6 +246,14 @@ export const updateProceeding = async (req, res) => {
       });
     }
 
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+
     const allowedFields = ['createdBy', 'progress', 'nextHearingDate', 'status', 'attachment', 'date', 'description'];
     allowedFields.forEach(field => {
       if (req.body[field] !== undefined) {
@@ -251,6 +299,14 @@ export const deleteProceeding = async (req, res) => {
       });
     }
 
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+
     await proceeding.deleteOne();
 
     console.log('✅ Proceeding deleted');
@@ -288,6 +344,14 @@ export const uploadDocument = async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Proceeding not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
 
@@ -331,6 +395,14 @@ export const deleteDocument = async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Proceeding not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
 
@@ -384,6 +456,14 @@ export const viewDocument = async (req, res) => {
       return res.status(404).json({
         success: false,
         error: 'Proceeding not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(proceeding.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
 

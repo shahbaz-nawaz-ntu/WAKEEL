@@ -3,13 +3,14 @@ import './styles/responsive.css';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
-import  NotificationProvider    from './contexts/NotificationContext';
+import NotificationProvider from './contexts/NotificationContext';
 
 // ============================================
 // HOOKS - ALL NAMED IMPORTS
 // ============================================
 import { useCases } from './hooks/useCases';
 import { useClients } from './hooks/useClients';
+import { useAssociates } from './hooks/useAssociates';
 import { useEvents } from './hooks/useEvents';
 import { useReferences } from './hooks/useReferences';
 import { useProceedings } from './hooks/useProceedings';
@@ -40,6 +41,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import CaseCard from './components/cases/CaseCard';
 import TabNavigation from './components/common/TabNavigation';
 import ClientsList from './components/clients/ClientsList';
+import AssociatesList from './components/associates/AssociatesList';
 import CalendarView from './components/calendar/CalendarView';
 import ReportsDashboard from './components/reports/ReportsDashboard';
 import ProceedingsList from './components/proceedings/ProceedingsList';
@@ -61,13 +63,13 @@ import { api } from './api/client';
 // ============================================
 // ICONS
 // ============================================
-import { 
-  FaPlusCircle, 
-  FaEye, 
-  FaEdit, 
-  FaTrash, 
-  FaFileAlt, 
-  FaCalendarAlt, 
+import {
+  FaPlusCircle,
+  FaEye,
+  FaEdit,
+  FaTrash,
+  FaFileAlt,
+  FaCalendarAlt,
   FaGavel,
   FaSearch,
   FaClock,
@@ -279,14 +281,14 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.remarks) {
       toast.error('Please enter remarks');
       return;
     }
 
     setIsSubmitting(true);
-    
+
     const submitData = {
       caseId: caseId,
       remarks: formData.remarks || '',
@@ -296,9 +298,9 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
       status: formData.status,
       date: new Date().toISOString().split('T')[0]
     };
-    
+
     console.log('📤 Submitting comment data:', submitData);
-    
+
     if (typeof onSave === 'function') {
       onSave(submitData);
     } else {
@@ -315,7 +317,7 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
       <div className="fixed inset-0 z-[100] bg-[#1B262C]/70 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-in zoom-in duration-200 border border-[#3282B8]/20">
-          
+
           {/* Header */}
           <div className="relative bg-gradient-to-r from-[#0F4C75] to-[#3282B8] px-6 py-5 rounded-t-3xl">
             <div className="absolute inset-0 bg-white/5 rounded-t-3xl"></div>
@@ -339,7 +341,7 @@ const AddCommentModalInline = ({ isOpen, onClose, onSave, caseId }) => {
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
-            
+
             {/* 1️⃣ Request to Client Department */}
             <div>
               <label className="block text-xs font-semibold text-[#6B7280] uppercase tracking-wider mb-1.5">
@@ -542,14 +544,14 @@ const AddPartyModal = ({ isOpen, onClose, onSave }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.type || !formData.name) {
       toast.error('Please fill in all required fields');
       return;
     }
 
     setIsSubmitting(true);
-    
+
     const newParty = {
       type: formData.type,
       name: formData.name,
@@ -559,11 +561,11 @@ const AddPartyModal = ({ isOpen, onClose, onSave }) => {
       address: formData.address || '-',
       createdBy: formData.createdBy || 'Current User',
     };
-    
+
     if (onSave) {
       onSave(newParty);
     }
-    
+
     setIsSubmitting(false);
     onClose();
     setFormData({
@@ -584,7 +586,7 @@ const AddPartyModal = ({ isOpen, onClose, onSave }) => {
       <div className="fixed inset-0 z-[100] bg-[#1B262C]/70 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-in zoom-in duration-200 border border-[#3282B8]/20">
-          
+
           <div className="relative bg-gradient-to-r from-[#0F4C75] to-[#3282B8] px-6 py-5 rounded-t-3xl">
             <div className="absolute inset-0 bg-white/5 rounded-t-3xl"></div>
             <div className="relative flex items-start justify-between">
@@ -777,12 +779,12 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
   useEffect(() => {
     if (party) {
       const partyId = party?._id || party?.id;
-      
+
       if (!partyId) {
         console.error('❌ Party has no ID!');
         return;
       }
-      
+
       setFormData({
         type: party.type || '',
         name: party.name || '',
@@ -801,14 +803,14 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.type || !formData.name) {
       toast.error('Please fill in all required fields');
       return;
     }
 
     const partyId = party?._id || party?.id;
-    
+
     if (!partyId) {
       console.error('❌ Party ID missing!');
       toast.error('Party ID is missing');
@@ -816,7 +818,7 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
     }
 
     setIsSubmitting(true);
-    
+
     const updatedParty = {
       ...party,
       id: partyId,
@@ -829,13 +831,13 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
       address: formData.address || '-',
       createdBy: formData.createdBy || 'Current User',
     };
-    
+
     console.log('📤 Submitting updated party:', updatedParty);
-    
+
     if (typeof onSave === 'function') {
       onSave(updatedParty);
     }
-    
+
     setIsSubmitting(false);
     onClose();
   };
@@ -847,7 +849,7 @@ const EditPartyModal = ({ isOpen, onClose, onSave, party }) => {
       <div className="fixed inset-0 z-[100] bg-[#1B262C]/70 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-in zoom-in duration-200 border border-[#3282B8]/20">
-          
+
           <div className="relative bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-6 py-5 rounded-t-3xl">
             <div className="absolute inset-0 bg-white/5 rounded-t-3xl"></div>
             <div className="relative flex items-start justify-between">
@@ -1034,8 +1036,16 @@ const DashboardContent = () => {
     updateClient,
     deleteClient,
     fetchClients,
-    
+
   } = useClients();
+
+  const {
+    associates,
+    addAssociate,
+    updateAssociate,
+    deleteAssociate,
+    fetchAssociates,
+  } = useAssociates();
 
   const {
     events,
@@ -1081,25 +1091,45 @@ const DashboardContent = () => {
   } = useParties();
 
   const { user, logout } = useAuth();
+  const isAssociate = ['associate', 'attorney'].includes((user?.role || '').toLowerCase());
 
-  const [activePage, setActivePage] = useState('dashboard');
+  const [activePage, setActivePage] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('user') || 'null');
+      return ['associate', 'attorney'].includes((stored?.role || '').toLowerCase()) ? 'cases' : 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
+
+  useEffect(() => {
+    if (isAssociate && !['cases', 'calendar'].includes(activePage)) {
+      setActivePage('cases');
+    }
+  }, [isAssociate, activePage]);
+
+  useEffect(() => {
+    if (user && !isAssociate) {
+      fetchAssociates();
+    }
+  }, [user, isAssociate, fetchAssociates]);
   const [activeTab, setActiveTab] = useState('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isAddReferenceModalOpen, setIsAddReferenceModalOpen] = useState(false);
-  const [isTodayScheduleOpen, setIsTodayScheduleOpen] = useState(false); 
+  const [isTodayScheduleOpen, setIsTodayScheduleOpen] = useState(false);
   const [selectedCase, setSelectedCase] = useState(null);
   const [caseToEdit, setCaseToEdit] = useState(null);
-  
+
   // Case-specific data states
   const [caseProceedings, setCaseProceedings] = useState([]);
   const [caseParties, setCaseParties] = useState([]);
   const [caseComments, setCaseComments] = useState([]);
   const [isDataLoading, setIsDataLoading] = useState(false);
-  
+
   // Force re-render state
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  
+
   // Party states
   const [showAddPartyModal, setShowAddPartyModal] = useState(false);
   const [showEditPartyModal, setShowEditPartyModal] = useState(false);
@@ -1142,18 +1172,18 @@ const DashboardContent = () => {
   // ============================================
   const isNewCase = (caseItem) => {
     if (!caseItem || !NEW_BADGE_CONFIG.enabled) return false;
-    
+
     if (NEW_BADGE_CONFIG.showUntilViewed && caseItem.viewedAt) {
       return false;
     }
-    
+
     if (caseItem.createdAt) {
       const createdDate = new Date(caseItem.createdAt);
       const now = new Date();
       const diffDays = (now - createdDate) / (1000 * 60 * 60 * 24);
       return diffDays < NEW_BADGE_CONFIG.daysToShow;
     }
-    
+
     return caseItem.isNew === true;
   };
 
@@ -1162,14 +1192,14 @@ const DashboardContent = () => {
   // ============================================
   const markCaseAsViewed = async (caseItem) => {
     if (!caseItem) return;
-    
+
     const caseId = caseItem.id || caseItem._id;
-    
+
     if (isNewCase(caseItem)) {
       try {
-        await api.patch(`/cases/${caseId}`, { 
+        await api.patch(`/cases/${caseId}`, {
           viewedAt: new Date().toISOString(),
-          isNew: false 
+          isNew: false
         });
         await refreshCases();
       } catch (error) {
@@ -1271,7 +1301,7 @@ const DashboardContent = () => {
 
     console.log('🔄 Filtering proceedings for case:', caseId);
     console.log('📊 Total proceedings available:', allProceedings.length);
-    
+
     if (allProceedings.length === 0) {
       console.log('⚠️ No proceedings available');
       setCaseProceedings([]);
@@ -1304,7 +1334,7 @@ const DashboardContent = () => {
       const caseId = selectedCase._id || selectedCase.id;
       console.log('🔄 Proceedings updated, re-filtering for case:', caseId);
       console.log('📊 Total proceedings now:', allProceedings.length);
-      
+
       const procData = allProceedings.filter(p => {
         const pCaseId = p.caseId;
         return pCaseId?.toString() === caseId?.toString();
@@ -1317,28 +1347,28 @@ const DashboardContent = () => {
 
   const fetchPartiesForCase = useCallback(async (caseId) => {
     if (!caseId) return;
-    
+
     try {
       console.log('👤 Fetching parties from API for case:', caseId);
       const response = await api.get('/parties');
       const allPartiesData = response.data.data || response.data || [];
       console.log('✅ Total parties fetched:', allPartiesData.length);
-      
+
       const caseIdStr = String(caseId || '');
       console.log('🔍 caseIdStr for filtering:', caseIdStr);
-      
+
       const filtered = allPartiesData.filter(p => {
         const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
         return pCaseId === caseIdStr;
       });
       console.log('✅ Filtered parties count:', filtered.length);
       console.log('✅ Filtered parties:', filtered);
-      
+
       setCaseParties(filtered);
       window.__caseParties = filtered;
       window.__allParties = allPartiesData;
       window.__selectedCaseId = caseIdStr;
-      
+
     } catch (error) {
       console.error('❌ Error fetching parties:', error);
       setCaseParties([]);
@@ -1348,13 +1378,13 @@ const DashboardContent = () => {
 
   const fetchCommentsForCase = useCallback(async (caseId) => {
     if (!caseId) return;
-    
+
     try {
       console.log('💬 Fetching comments from API for case:', caseId);
       const response = await api.get('/comments');
       const allComments = response.data.data || response.data || [];
       console.log('✅ Total comments fetched:', allComments.length);
-      
+
       const filtered = allComments.filter(c => {
         const cCaseId = c.caseId;
         return cCaseId?.toString() === caseId?.toString();
@@ -1394,18 +1424,18 @@ const DashboardContent = () => {
   const handleAddParty = async (newParty) => {
     try {
       console.log('📝 Adding party:', newParty);
-      
-      const caseId = selectedCase?._id || selectedCase?.id || 
-                     window.__selectedCase?._id || window.__selectedCase?.id ||
-                     newParty.caseId;
-      
+
+      const caseId = newParty.caseId ||
+        selectedCase?._id || selectedCase?.id ||
+        window.__selectedCase?._id || window.__selectedCase?.id;
+
       console.log('🔍 Final Case ID:', caseId);
-      
+
       if (!caseId) {
         toast.error('Case ID is missing');
         return { success: false, error: 'Case ID is missing' };
       }
-      
+
       const partyData = {
         type: newParty.type,
         name: newParty.name,
@@ -1416,10 +1446,10 @@ const DashboardContent = () => {
         createdBy: newParty.createdBy || 'Current User',
         caseId: caseId,
       };
-      
+
       const response = await api.post('/parties', partyData);
       console.log('✅ Party added:', response.data);
-      
+
       const newPartyData = response.data.data || response.data;
       window.__allParties = [...(window.__allParties || []), newPartyData];
       setAllParties(window.__allParties);
@@ -1430,10 +1460,10 @@ const DashboardContent = () => {
       if (caseId) {
         await fetchPartiesForCase(caseId);
       }
-      
+
       toast.success('✅ Party added successfully!');
       return response.data;
-      
+
     } catch (error) {
       console.error('❌ Error adding party:', error);
       toast.error(error.response?.data?.error || 'Failed to add party');
@@ -1446,21 +1476,21 @@ const DashboardContent = () => {
       console.log('📝 App - handleEditParty called');
       console.log('📝 partyData:', partyData);
       console.log('📝 id parameter:', id);
-      
+
       let partyId = id || partyData?.id || partyData?._id || partyData?.partyId;
-      
+
       if (!partyId && typeof partyData === 'string') {
         partyId = partyData;
       }
-      
+
       console.log('✅ Final Party ID:', partyId);
-      
+
       if (!partyId) {
         console.error('❌ Party ID is missing');
         toast.error('Party ID is missing');
         return { success: false, error: 'Party ID is missing' };
       }
-      
+
       const partyDataToSend = {
         type: partyData.type || '',
         name: partyData.name || '',
@@ -1470,25 +1500,25 @@ const DashboardContent = () => {
         address: partyData.address || '-',
         createdBy: partyData.createdBy || 'Current User',
       };
-      
+
       console.log('📤 Sending update data:', partyDataToSend);
-      
+
       const response = await api.put(`/parties/${partyId}`, partyDataToSend);
       console.log('✅ Party updated:', response.data);
-      
+
       const updatedData = response.data.data || response.data;
-      
+
       if (window.__allParties) {
-        window.__allParties = window.__allParties.map(p => 
+        window.__allParties = window.__allParties.map(p =>
           (p._id === partyId || p.id === partyId) ? updatedData : p
         );
         setAllParties(window.__allParties);
       }
-      
-      setCaseParties(prev => prev.map(p => 
+
+      setCaseParties(prev => prev.map(p =>
         (p._id === partyId || p.id === partyId) ? updatedData : p
       ));
-      
+
       setRefreshTrigger(prev => prev + 1);
 
       await fetchParties();
@@ -1499,7 +1529,7 @@ const DashboardContent = () => {
 
       toast.success('✅ Party updated successfully!');
       return response.data;
-      
+
     } catch (error) {
       console.error('❌ Error updating party:', error);
       toast.error(error.response?.data?.error || 'Failed to update party');
@@ -1511,28 +1541,28 @@ const DashboardContent = () => {
     try {
       console.log('🗑️ Deleting party:', partyId);
       const id = partyId?.id || partyId?._id || partyId;
-      
+
       if (!id) {
         toast.error('Party ID is missing');
         return;
       }
-      
+
       await api.delete(`/parties/${id}`);
       console.log('✅ Party deleted');
-      
+
       setDeletePartyModal({ isOpen: false, party: null });
-      
+
       if (window.__allParties) {
-        window.__allParties = window.__allParties.filter(p => 
+        window.__allParties = window.__allParties.filter(p =>
           (p._id !== id && p.id !== id)
         );
         setAllParties(window.__allParties);
       }
-      
-      setCaseParties(prev => prev.filter(p => 
+
+      setCaseParties(prev => prev.filter(p =>
         (p._id !== id && p.id !== id)
       ));
-      
+
       setRefreshTrigger(prev => prev + 1);
 
       await fetchParties();
@@ -1540,9 +1570,9 @@ const DashboardContent = () => {
       if (caseIdForRefetch) {
         await fetchPartiesForCase(caseIdForRefetch);
       }
-      
+
       toast.success('✅ Party deleted successfully!');
-      
+
     } catch (error) {
       console.error('❌ Error deleting party:', error);
       toast.error(error.response?.data?.error || 'Failed to delete party');
@@ -1555,16 +1585,16 @@ const DashboardContent = () => {
   const handleAddComment = async (newComment) => {
     try {
       console.log('📝 Adding comment:', newComment);
-      
-      const caseId = selectedCase?._id || selectedCase?.id || 
-                     window.__selectedCase?._id || window.__selectedCase?.id ||
-                     newComment.caseId;
-      
+
+      const caseId = newComment.caseId ||
+        selectedCase?._id || selectedCase?.id ||
+        window.__selectedCase?._id || window.__selectedCase?.id;
+
       if (!caseId) {
         toast.error('Case ID is missing');
         return { success: false, error: 'Case ID is missing' };
       }
-      
+
       const commentData = {
         caseId: caseId,
         remarks: newComment.remarks || '',
@@ -1574,10 +1604,10 @@ const DashboardContent = () => {
         status: newComment.status || 'Select Status',
         date: new Date().toISOString().split('T')[0]
       };
-      
+
       const response = await api.post('/comments', commentData);
       console.log('✅ Comment added:', response.data);
-      
+
       const newCommentData = response.data.data || response.data;
       window.__allComments = [...(window.__allComments || []), newCommentData];
       setAllComments(window.__allComments);
@@ -1588,10 +1618,10 @@ const DashboardContent = () => {
       if (caseId) {
         await fetchCommentsForCase(caseId);
       }
-      
+
       toast.success('✅ Comment added successfully!');
       return response.data;
-      
+
     } catch (error) {
       console.error('❌ Error adding comment:', error);
       toast.error(error.response?.data?.error || 'Failed to add comment');
@@ -1602,23 +1632,23 @@ const DashboardContent = () => {
   const handleUpdateComment = async (id, updatedComment) => {
     try {
       console.log('📝 Updating comment:', id, updatedComment);
-      
+
       const response = await api.put(`/comments/${id}`, updatedComment);
       console.log('✅ Comment updated:', response.data);
-      
+
       const updatedData = response.data.data || response.data;
-      
+
       if (window.__allComments) {
-        window.__allComments = window.__allComments.map(c => 
+        window.__allComments = window.__allComments.map(c =>
           (c._id === id || c.id === id) ? updatedData : c
         );
         setAllComments(window.__allComments);
       }
-      
-      setCaseComments(prev => prev.map(c => 
+
+      setCaseComments(prev => prev.map(c =>
         (c._id === id || c.id === id) ? updatedData : c
       ));
-      
+
       setRefreshTrigger(prev => prev + 1);
 
       await fetchComments();
@@ -1626,10 +1656,10 @@ const DashboardContent = () => {
       if (caseIdForRefetch) {
         await fetchCommentsForCase(caseIdForRefetch);
       }
-      
+
       toast.success('✅ Comment updated successfully!');
       return response.data;
-      
+
     } catch (error) {
       console.error('❌ Error updating comment:', error);
       toast.error(error.response?.data?.error || 'Failed to update comment');
@@ -1641,26 +1671,26 @@ const DashboardContent = () => {
     try {
       console.log('🗑️ Deleting comment:', commentId);
       const id = commentId?.id || commentId?._id || commentId;
-      
+
       if (!id) {
         toast.error('Comment ID is missing');
         return;
       }
-      
+
       await api.delete(`/comments/${id}`);
       console.log('✅ Comment deleted');
-      
+
       if (window.__allComments) {
-        window.__allComments = window.__allComments.filter(c => 
+        window.__allComments = window.__allComments.filter(c =>
           (c._id !== id && c.id !== id)
         );
         setAllComments(window.__allComments);
       }
-      
-      setCaseComments(prev => prev.filter(c => 
+
+      setCaseComments(prev => prev.filter(c =>
         (c._id !== id && c.id !== id)
       ));
-      
+
       setRefreshTrigger(prev => prev + 1);
 
       await fetchComments();
@@ -1668,9 +1698,9 @@ const DashboardContent = () => {
       if (caseIdForRefetch) {
         await fetchCommentsForCase(caseIdForRefetch);
       }
-      
+
       toast.success('✅ Comment deleted successfully!');
-      
+
     } catch (error) {
       console.error('❌ Error deleting comment:', error);
       toast.error(error.response?.data?.error || 'Failed to delete comment');
@@ -1684,31 +1714,31 @@ const DashboardContent = () => {
     console.log('✏️ App - Opening edit modal for party:', party);
     console.log('✏️ Party ID:', party?._id, party?.id);
     console.log('✏️ Party caseId:', party?.caseId);
-    
+
     if (!party) {
       console.error('❌ No party provided');
       toast.error('No party data found');
       return;
     }
-    
+
     const partyId = party?._id || party?.id;
-    
+
     if (!partyId) {
       console.error('❌ Party has no ID!', party);
       toast.error('Party ID not found');
       return;
     }
-    
+
     const partyWithId = {
       ...party,
       id: partyId,
       _id: partyId
     };
-    
+
     console.log('✅ Party with ID set:', partyWithId);
-    
+
     window.__selectedPartyForEdit = partyWithId;
-    
+
     setSelectedPartyForEdit(partyWithId);
     setShowEditPartyModal(true);
   };
@@ -1729,36 +1759,36 @@ const DashboardContent = () => {
   // ✅ FIXED: refreshSelectedCase - updates without closing modal
   const refreshSelectedCase = useCallback(async () => {
     if (!selectedCase) return null;
-    
+
     const caseId = selectedCase.id || selectedCase._id;
     console.log('🔄 Refreshing selected case:', caseId);
-    
+
     try {
       // ✅ Try to find the case in the existing cases array first
-      const updatedCase = cases.find(c => 
+      const updatedCase = cases.find(c =>
         (c.id === caseId || c._id === caseId)
       );
-      
+
       if (updatedCase) {
         // ✅ Update the selectedCase state WITHOUT closing the modal
         setSelectedCase(updatedCase);
         console.log('✅ Selected case updated from cases array');
-        
+
         // ✅ Also refresh the case-specific data (proceedings, comments, parties)
         await fetchCaseData(caseId);
-        
+
         return updatedCase;
       }
-      
+
       // ✅ If not found in array, fetch from API
       const result = await fetchCaseById(caseId);
       if (result && result.success) {
         setSelectedCase(result.data);
         console.log('✅ Selected case fetched from API');
-        
+
         // ✅ Refresh case-specific data
         await fetchCaseData(caseId);
-        
+
         return result.data;
       }
     } catch (error) {
@@ -1771,26 +1801,26 @@ const DashboardContent = () => {
   // SCHEDULE REFRESH HANDLER
   // ============================================
   const scheduleRefreshRef = useRef(null);
-  
+
   const handleScheduleRefresh = useCallback(async () => {
     console.log('🔄 Schedule refresh triggered from modal');
-    
+
     if (scheduleRefreshRef.current) {
       console.log('⏳ Refresh already in progress, returning current cases');
       return { data: cases };
     }
-    
+
     scheduleRefreshRef.current = true;
-    
+
     try {
       const response = await api.get('/cases');
       console.log('📥 Schedule refresh response:', response);
-      
+
       const freshCases = response.data?.data || response.data || [];
       console.log('📊 Fresh cases count:', freshCases.length);
-      
+
       await fetchCases();
-      
+
       return { data: freshCases };
     } catch (error) {
       console.error('❌ Schedule refresh error:', error);
@@ -1823,11 +1853,11 @@ const DashboardContent = () => {
     if (searchFilters.query && searchFilters.query.trim()) {
       const query = searchFilters.query.toLowerCase().trim();
       const filterBy = searchFilters.filterBy;
-      
+
       filtered = filtered.filter(c => {
         if (filterBy === 'all' || filterBy === 'name') {
-          if (c.caseTitle?.toLowerCase().includes(query) || 
-              c.title?.toLowerCase().includes(query)) return true;
+          if (c.caseTitle?.toLowerCase().includes(query) ||
+            c.title?.toLowerCase().includes(query)) return true;
         }
         if (filterBy === 'all' || filterBy === 'division') {
           if (c.division?.toLowerCase().includes(query)) return true;
@@ -1836,23 +1866,23 @@ const DashboardContent = () => {
           if (c.district?.toLowerCase().includes(query)) return true;
         }
         if (filterBy === 'all' || filterBy === 'party') {
-          if (c.plaintiff?.toLowerCase().includes(query) || 
-              c.defendant?.toLowerCase().includes(query) ||
-              c.party?.toLowerCase().includes(query)) return true;
+          if (c.plaintiff?.toLowerCase().includes(query) ||
+            c.defendant?.toLowerCase().includes(query) ||
+            c.party?.toLowerCase().includes(query)) return true;
         }
         if (filterBy === 'all' || filterBy === 'status') {
           if (c.status?.toLowerCase().includes(query)) return true;
         }
         if (filterBy === 'all') {
           return c.caseTitle?.toLowerCase().includes(query) ||
-                 c.title?.toLowerCase().includes(query) ||
-                 c.caseNumber?.toLowerCase().includes(query) ||
-                 c.party?.toLowerCase().includes(query) ||
-                 c.description?.toLowerCase().includes(query) ||
-                 c.caseType?.toLowerCase().includes(query) ||
-                 c.division?.toLowerCase().includes(query) ||
-                 c.district?.toLowerCase().includes(query) ||
-                 c.status?.toLowerCase().includes(query);
+            c.title?.toLowerCase().includes(query) ||
+            c.caseNumber?.toLowerCase().includes(query) ||
+            c.party?.toLowerCase().includes(query) ||
+            c.description?.toLowerCase().includes(query) ||
+            c.caseType?.toLowerCase().includes(query) ||
+            c.division?.toLowerCase().includes(query) ||
+            c.district?.toLowerCase().includes(query) ||
+            c.status?.toLowerCase().includes(query);
         }
         return false;
       });
@@ -1861,17 +1891,17 @@ const DashboardContent = () => {
     if (dateFilter) {
       const filterDate = new Date(dateFilter);
       filterDate.setHours(0, 0, 0, 0);
-      
+
       filtered = filtered.filter(c => {
-        const hearingDate = c.nextDateOfHearing || 
-                            c.nextHearing || 
-                            c.nexthearing || 
-                            c.courtDetails?.nextDate ||
-                            c.hearingDate ||
-                            c.nextDate;
-        
+        const hearingDate = c.nextDateOfHearing ||
+          c.nextHearing ||
+          c.nexthearing ||
+          c.courtDetails?.nextDate ||
+          c.hearingDate ||
+          c.nextDate;
+
         if (!hearingDate) return false;
-        
+
         const date = new Date(hearingDate);
         date.setHours(0, 0, 0, 0);
         return date.getTime() === filterDate.getTime();
@@ -1882,7 +1912,7 @@ const DashboardContent = () => {
       filtered = filtered.filter(c => {
         const caseDepartment = c.department || c.caseType || c.natureOfCase || 'General';
         return caseDepartment.toLowerCase() === departmentFilter.toLowerCase() ||
-               caseDepartment.toLowerCase().includes(departmentFilter.toLowerCase());
+          caseDepartment.toLowerCase().includes(departmentFilter.toLowerCase());
       });
     }
 
@@ -1890,7 +1920,7 @@ const DashboardContent = () => {
       filtered = filtered.filter(c => {
         const caseStatus = c.status || 'Unknown';
         return caseStatus.toLowerCase() === statusFilter.toLowerCase() ||
-               caseStatus.toLowerCase().includes(statusFilter.toLowerCase());
+          caseStatus.toLowerCase().includes(statusFilter.toLowerCase());
       });
     }
 
@@ -1898,25 +1928,25 @@ const DashboardContent = () => {
   }, [cases, activeTab, searchFilters, dateFilter, departmentFilter, statusFilter]);
 
   const stats = useMemo(() => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const todayCasesCount = cases.filter(c => {
-    const hearingDate = c.nextDateOfHearing || c.nextHearing || c.nexthearing || c.courtDetails?.nextDate;
-    if (!hearingDate) return false;
-    const date = new Date(hearingDate);
-    date.setHours(0, 0, 0, 0);
-    return date.getTime() === today.getTime();
-  }).length;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-  return {
-    total: cases.length,
-    active: cases.filter(c => c.status === 'active').length,
-    pending: cases.filter(c => c.status === 'pending').length,
-    closed: cases.filter(c => c.status === 'closed').length,
-    todayCases: todayCasesCount,
-  };
-}, [cases]);
+    const todayCasesCount = cases.filter(c => {
+      const hearingDate = c.nextDateOfHearing || c.nextHearing || c.nexthearing || c.courtDetails?.nextDate;
+      if (!hearingDate) return false;
+      const date = new Date(hearingDate);
+      date.setHours(0, 0, 0, 0);
+      return date.getTime() === today.getTime();
+    }).length;
+
+    return {
+      total: cases.length,
+      active: cases.filter(c => c.status === 'active').length,
+      pending: cases.filter(c => c.status === 'pending').length,
+      closed: cases.filter(c => c.status === 'closed').length,
+      todayCases: todayCasesCount,
+    };
+  }, [cases]);
 
   const tabs = [
     { id: 'all', label: 'All', count: filteredCases.length },
@@ -1930,14 +1960,20 @@ const DashboardContent = () => {
   // ============================================
   const handleNavigate = (page) => {
     console.log('🔄 Navigating to:', page);
-    setActivePage(page);
-    
-    if (page === 'profile' || page === 'settings') {
+    const targetPage =
+      isAssociate && !['cases', 'calendar'].includes(page)
+        ? 'cases'
+        : page;
+    setActivePage(targetPage);
+
+    if (targetPage === 'profile' || targetPage === 'settings') {
       return;
     }
-    
-    if (['cases', 'active', 'pending', 'closed', 'solved-cases', 'reference-cases', 'proceedings', 'clients'].includes(page)) {
-      setActiveTab(page === 'solved-cases' ? 'solved' : page === 'reference-cases' ? 'reference' : page === 'cases' ? 'all' : page);
+
+    if (targetPage === 'dashboard' || targetPage === 'cases') {
+      setActiveTab('all');
+    } else if (['active', 'pending', 'closed'].includes(targetPage)) {
+      setActiveTab(targetPage);
     }
   };
 
@@ -1965,6 +2001,30 @@ const DashboardContent = () => {
     return result;
   };
 
+  const handleAddAssociate = async (newAssociate) => {
+    const result = await addAssociate(newAssociate);
+    if (result && result.success) {
+      await fetchAssociates();
+    }
+    return result;
+  };
+
+  const handleEditAssociate = async (associateId, associateData) => {
+    const result = await updateAssociate(associateId, associateData);
+    if (result && result.success) {
+      await fetchAssociates();
+    }
+    return result;
+  };
+
+  const handleDeleteAssociate = async (associateId) => {
+    const result = await deleteAssociate(associateId);
+    if (result && result.success) {
+      await fetchAssociates();
+    }
+    return result;
+  };
+
   const handleTodaySchedule = () => {
     setIsTodayScheduleOpen(true);
   };
@@ -1973,13 +2033,13 @@ const DashboardContent = () => {
     console.log('📝 App - handleEditClient called');
     console.log('📝 clientId:', clientId);
     console.log('📝 clientData:', clientData);
-    
+
     let result;
-    
+
     if (clientId && typeof clientId === 'string' && clientId.length > 10) {
       console.log('📝 Pattern: (id, data)');
       result = await updateClient(clientId, clientData);
-    } 
+    }
     else if (clientId && typeof clientId === 'object') {
       const id = clientId.id || clientId._id;
       console.log('📝 Pattern: (clientObject) - extracted ID:', id);
@@ -2006,28 +2066,28 @@ const DashboardContent = () => {
       console.error('❌ Unknown argument pattern:', { clientId, clientData });
       return { success: false, error: 'Invalid arguments' };
     }
-    
+
     console.log('📝 Update result:', result);
-    
+
     if (result && result.success) {
       console.log('🔄 Refreshing clients list after update...');
       await fetchClients();
       console.log('✅ Clients list refreshed, count:', clients.length);
     }
-    
+
     return result;
   };
 
   const handleDeleteClient = async (clientId) => {
     console.log('🗑️ App - handleDeleteClient called with ID:', clientId);
     const result = await deleteClient(clientId);
-    
+
     if (result && result.success) {
       console.log('🔄 Refreshing clients list after delete...');
       await fetchClients();
       console.log('✅ Clients list refreshed');
     }
-    
+
     return result;
   };
 
@@ -2066,21 +2126,21 @@ const DashboardContent = () => {
   // ============================================
   const handleAddProceeding = async (newProceeding) => {
     console.log('📝 App - handleAddProceeding called with:', newProceeding);
-    
+
     if (!newProceeding.caseId) {
       console.error('❌ Case ID is required');
       toast.error('Please select a case');
       return { success: false, error: 'Case ID is required' };
     }
-    
+
     try {
       const result = await addProceeding(newProceeding);
       console.log('📝 Result from addProceeding:', result);
-      
+
       if (result && result.success) {
         await refreshCases();
         console.log('✅ Cases refreshed');
-        
+
         const caseId = selectedCase?._id || selectedCase?.id;
         if (caseId) {
           await fetchCaseData(caseId);
@@ -2091,7 +2151,7 @@ const DashboardContent = () => {
           }
           setRefreshTrigger(prev => prev + 1);
         }
-      
+
         return result;
       } else {
         toast.error(result?.error || 'Failed to add proceeding');
@@ -2110,13 +2170,13 @@ const DashboardContent = () => {
       const result = await updateProceeding(id, updatedData);
       if (result && result.success) {
         await refreshCases();
-        
+
         const caseId = selectedCase?._id || selectedCase?.id;
         if (caseId) {
           await fetchCaseData(caseId);
           setRefreshTrigger(prev => prev + 1);
         }
-        
+
         return result;
       } else {
         toast.error(result?.error || 'Failed to update proceeding');
@@ -2135,13 +2195,13 @@ const DashboardContent = () => {
       const result = await deleteProceeding(id);
       if (result && result.success) {
         await refreshCases();
-        
+
         const caseId = selectedCase?._id || selectedCase?.id;
         if (caseId) {
           await fetchCaseData(caseId);
           setRefreshTrigger(prev => prev + 1);
         }
-        
+
         return result;
       } else {
         toast.error(result?.error || 'Failed to delete proceeding');
@@ -2159,23 +2219,23 @@ const DashboardContent = () => {
   // ============================================
   const handleView = useCallback((caseItem) => {
     console.log('👁️ App - Opening view modal for case:', caseItem);
-    
+
     if (!caseItem) {
       console.error('❌ No case item provided');
       return;
     }
-    
+
     markCaseAsViewed(caseItem);
-    
+
     const caseId = caseItem._id || caseItem.id;
     const caseIdStr = String(caseId || '');
-    
+
     console.log('🔍 Case ID (string):', caseIdStr);
     console.log('🔍 Case item:', caseItem);
-    
+
     window.__selectedCaseId = caseIdStr;
     window.__selectedCase = caseItem;
-    
+
     const filteredParties = allParties.filter(p => {
       const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
       if (!pCaseId || pCaseId === 'null' || pCaseId === 'undefined') {
@@ -2184,38 +2244,39 @@ const DashboardContent = () => {
       return pCaseId === caseIdStr;
     });
     console.log('✅ Filtered parties count:', filteredParties.length);
-    
+
     const filteredProcs = allProceedings.filter(p => {
       const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
       return pCaseId === caseIdStr;
     });
-    
+
     const filteredComments = allComments.filter(c => {
       const cCaseId = c.caseId?.toString ? c.caseId.toString() : String(c.caseId || '');
       return cCaseId === caseIdStr;
     });
-    
+
     setCaseProceedings(filteredProcs);
     setCaseComments(filteredComments);
     setCaseParties(filteredParties);
-    
+
     window.__caseProceedings = filteredProcs;
     window.__caseComments = filteredComments;
     window.__caseParties = filteredParties;
     window.__allParties = allParties;
-    
+
     console.log('✅ Updated window.__caseParties:', window.__caseParties.length);
     console.log('✅ Updated window.__selectedCaseId:', window.__selectedCaseId);
-    
+
     setSelectedCase(caseItem);
     modalRef.current = true;
-    
+
   }, [allProceedings, allComments, allParties]);
 
   // ============================================
   // EDIT AND VIEW HANDLERS
   // ============================================
   const handleEdit = (caseItem) => {
+    if (isAssociate) return;
     console.log('📝 App - Opening edit modal for case:', caseItem?.id || caseItem?._id);
     if (caseItem) {
       setCaseToEdit(caseItem);
@@ -2229,27 +2290,27 @@ const DashboardContent = () => {
     if (result.success) {
       setCaseToEdit(null);
       setIsEditModalOpen(false);
-      
+
       await refreshCases();
-      
+
       setTimeout(async () => {
         await refreshSelectedCase();
       }, 300);
-     
+
     }
     return result;
   };
 
   const handlePartyUpdate = async (caseId, partyData) => {
     console.log('👤 App - Updating party data for case:', caseId, partyData);
-    
+
     const caseItem = cases.find(c => (c.id === caseId || c._id === caseId));
     if (!caseItem) {
       console.error('❌ Case not found:', caseId);
       toast.error('Case not found');
       return;
     }
-    
+
     const updatedData = {
       ...caseItem,
       partyName: partyData.name,
@@ -2260,7 +2321,7 @@ const DashboardContent = () => {
       partyAddress: partyData.address,
       party: partyData.name || partyData.type,
     };
-    
+
     const result = await updateCase(caseId, updatedData);
     if (result.success) {
       await refreshCases();
@@ -2301,7 +2362,7 @@ const DashboardContent = () => {
       console.log('🌐 Global function: Opening Add Case modal');
       setIsAddModalOpen(true);
     };
-    
+
     window.__selectedCase = selectedCase;
     window.__caseProceedings = caseProceedings;
     window.__caseParties = caseParties;
@@ -2310,7 +2371,7 @@ const DashboardContent = () => {
     window.__allProceedings = allProceedings;
     window.__allComments = allComments;
     window.__allParties = allParties;
-    
+
     console.log('✅ [Global Register] handleView registered:', typeof window.__handleView);
     console.log('✅ [Global Register] allProceedings:', window.__allProceedings?.length);
     console.log('✅ [Global Register] caseProceedings:', window.__caseProceedings?.length);
@@ -2348,7 +2409,7 @@ const DashboardContent = () => {
     if (allParties.length > 0) {
       window.__allParties = allParties;
       console.log('✅ Updated global allParties:', allParties.length);
-      
+
       const caseId = selectedCase?._id || selectedCase?.id || window.__selectedCaseId;
       if (caseId) {
         const caseIdStr = String(caseId);
@@ -2357,7 +2418,7 @@ const DashboardContent = () => {
           if (!pCaseId || pCaseId === 'null' || pCaseId === 'undefined') return false;
           return pCaseId === caseIdStr;
         });
-        
+
         console.log('✅ Auto-filtered parties:', filtered.length);
         setCaseParties(filtered);
         window.__caseParties = filtered;
@@ -2377,7 +2438,7 @@ const DashboardContent = () => {
     if (allParties.length > 0) {
       window.__allParties = allParties;
       console.log('✅ Updated global allParties:', allParties.length);
-      
+
       const caseId = selectedCase?._id || selectedCase?.id;
       if (caseId) {
         const caseIdStr = String(caseId || '');
@@ -2385,7 +2446,7 @@ const DashboardContent = () => {
           const pCaseId = p.caseId?.toString ? p.caseId.toString() : String(p.caseId || '');
           return pCaseId === caseIdStr;
         });
-        
+
         console.log('✅ Auto-filtered parties:', filtered.length);
         setCaseParties(filtered);
         window.__caseParties = filtered;
@@ -2398,10 +2459,154 @@ const DashboardContent = () => {
   // RENDER CONTENT
   // ============================================
   const renderContent = () => {
+    if (isAssociate) {
+      if (activePage === 'calendar') {
+        return (
+          <CalendarView
+            events={events}
+            onAddEvent={handleAddEvent}
+            onEditEvent={handleEditEvent}
+            onDeleteEvent={handleDeleteEvent}
+          />
+        );
+      }
+
+      return (
+        <div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-xl font-bold text-[#1B262C]">All Cases</h2>
+              <p className="text-xs text-[#6B7280]">
+                {filteredCases.length} case{filteredCases.length !== 1 ? 's' : ''} found
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={handleDateChange}
+                placeholder="dd/mm/yyyy"
+                className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${dateFilter ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                  }`}
+              />
+              {dateFilter && (
+                <button
+                  onClick={() => {
+                    setDateFilter('');
+                    toast.success('Date filter cleared');
+                  }}
+                  className="text-[#EF4444] hover:text-red-600 transition-colors text-xs"
+                >
+                  ✕
+                </button>
+              )}
+
+              <select
+                value={departmentFilter}
+                onChange={handleDepartmentChange}
+                className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${departmentFilter !== 'All Departments' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                  }`}
+              >
+                {DEPARTMENT_OPTIONS.map(dept => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={handleStatusChange}
+                className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${statusFilter !== 'All Status' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                  }`}
+              >
+                {STATUS_OPTIONS.map(status => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 flex-1 md:flex-none">
+              <div className="relative flex-1 min-w-[160px] max-w-[280px]">
+                <FaSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9CA3AF] text-xs" />
+                <input
+                  type="text"
+                  value={searchFilters.query}
+                  onChange={(e) => setSearchFilters(prev => ({ ...prev, query: e.target.value }))}
+                  placeholder="Search..."
+                  className="w-full pl-8 pr-8 py-1.5 text-sm border border-[#BBE1FA] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] focus:border-transparent bg-white"
+                />
+                {searchFilters.query && (
+                  <button
+                    onClick={clearSearch}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#1B262C]"
+                  >
+                    <FaTimes className="text-xs" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-0.5 bg-[#F0F4F8] rounded-lg p-0.5">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded-lg transition-all duration-200 whitespace-nowrap ${activeTab === tab.id
+                      ? 'bg-white text-[#0F4C75] shadow-sm'
+                      : 'text-[#6B7280] hover:text-[#1B262C]'
+                      }`}
+                  >
+                    {tab.label} {tab.count > 0 && (
+                      <span className={`ml-0.5 ${activeTab === tab.id ? 'text-[#0F4C75]' : 'text-[#9CA3AF]'
+                        }`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filteredCases.map((caseItem) => (
+              <CaseCard
+                key={caseItem.id || caseItem._id}
+                case={caseItem}
+                onView={() => handleView(caseItem)}
+                onEdit={() => handleEdit(caseItem)}
+                onStatusChange={updateCaseStatus}
+                onDelete={deleteCase}
+                isNew={isNewCase(caseItem)}
+                onRefresh={refreshCases}
+                onPartyUpdate={handlePartyUpdate}
+                isAssociate={isAssociate}
+                onDepartmentClick={(dept) => {
+                  setDepartmentFilter(dept);
+                  toast.success(`Filtering by: ${dept}`);
+                }}
+              />
+            ))}
+          </div>
+
+          {filteredCases.length === 0 && (
+            <div className="text-center py-12">
+              <div className="max-w-md mx-auto">
+                <div className="text-5xl mb-3">🔍</div>
+                <h3 className="text-base font-semibold text-[#1B262C] mb-1">No cases found</h3>
+                <p className="text-sm text-[#6B7280]">Try adjusting your search or filters</p>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (activePage === 'profile') {
-      return <Profile 
-        onNavigate={handleNavigate} 
-        cases={cases} 
+      return <Profile
+        onNavigate={handleNavigate}
+        cases={cases}
         clients={clients}
         user={user}
         onUpdateProfile={(data) => {
@@ -2410,14 +2615,14 @@ const DashboardContent = () => {
         }}
       />;
     }
-    
+
     if (activePage === 'settings') {
       return <Settings onNavigate={handleNavigate} />;
     }
 
     if (activePage === 'clients') {
       return (
-        <ClientsList 
+        <ClientsList
           clients={clients}
           onAddClient={handleAddClient}
           onEditClient={handleEditClient}
@@ -2427,9 +2632,20 @@ const DashboardContent = () => {
       );
     }
 
+    if (activePage === 'associates') {
+      return (
+        <AssociatesList
+          associates={associates}
+          onAddAssociate={handleAddAssociate}
+          onEditAssociate={handleEditAssociate}
+          onDeleteAssociate={handleDeleteAssociate}
+        />
+      );
+    }
+
     if (activePage === 'proceedings') {
       return (
-        <ProceedingsList 
+        <ProceedingsList
           proceedings={allProceedings}
           cases={cases}
           onAddProceeding={handleAddProceeding}
@@ -2468,7 +2684,7 @@ const DashboardContent = () => {
               Add Reference Case
             </button>
           </div>
-          
+
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
             <div className="relative flex-1 max-w-md">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -2493,7 +2709,7 @@ const DashboardContent = () => {
               )}
             </div>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredReferences.map((caseItem) => (
               <div key={caseItem.id || caseItem._id} className="premium-card hover:-translate-y-1">
@@ -2531,7 +2747,7 @@ const DashboardContent = () => {
               </div>
             ))}
           </div>
-          
+
           {filteredReferences.length === 0 && (
             <div className="text-center py-16">
               <div className="max-w-md mx-auto">
@@ -2625,9 +2841,8 @@ const DashboardContent = () => {
                   value={dateFilter}
                   onChange={handleDateChange}
                   placeholder="dd/mm/yyyy"
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    dateFilter ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${dateFilter ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 />
                 {dateFilter && (
                   <button
@@ -2644,9 +2859,8 @@ const DashboardContent = () => {
                 <select
                   value={departmentFilter}
                   onChange={handleDepartmentChange}
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    departmentFilter !== 'All Departments' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${departmentFilter !== 'All Departments' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 >
                   {DEPARTMENT_OPTIONS.map(dept => (
                     <option key={dept} value={dept}>{dept}</option>
@@ -2656,9 +2870,8 @@ const DashboardContent = () => {
                 <select
                   value={statusFilter}
                   onChange={handleStatusChange}
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    statusFilter !== 'All Status' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${statusFilter !== 'All Status' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 >
                   {STATUS_OPTIONS.map(status => (
                     <option key={status} value={status}>{status}</option>
@@ -2697,16 +2910,14 @@ const DashboardContent = () => {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-lg transition-all duration-200 whitespace-nowrap ${
-                        activeTab === tab.id
-                          ? 'bg-white text-[#0F4C75] shadow-sm'
-                          : 'text-[#6B7280] hover:text-[#1B262C]'
-                      }`}
+                      className={`px-2 py-0.5 text-[11px] font-medium rounded-lg transition-all duration-200 whitespace-nowrap ${activeTab === tab.id
+                        ? 'bg-white text-[#0F4C75] shadow-sm'
+                        : 'text-[#6B7280] hover:text-[#1B262C]'
+                        }`}
                     >
                       {tab.label} {tab.count > 0 && (
-                        <span className={`ml-0.5 ${
-                          activeTab === tab.id ? 'text-[#0F4C75]' : 'text-[#9CA3AF]'
-                        }`}>
+                        <span className={`ml-0.5 ${activeTab === tab.id ? 'text-[#0F4C75]' : 'text-[#9CA3AF]'
+                          }`}>
                           {tab.count}
                         </span>
                       )}
@@ -2735,18 +2946,18 @@ const DashboardContent = () => {
                 />
               ))}
             </div>
-            
+
             {filteredCases.length === 0 && (
               <div className="text-center py-12">
                 <div className="max-w-md mx-auto">
                   <div className="text-5xl mb-3">🔍</div>
                   <h3 className="text-base font-semibold text-[#1B262C] mb-1">No cases found</h3>
                   <p className="text-sm text-[#6B7280]">
-                    {searchFilters.query ? `No results for "${searchFilters.query}"` : 
-                     dateFilter ? 'No cases with next hearing on the selected date' : 
-                     departmentFilter !== 'All Departments' ? `No cases in ${departmentFilter} department` :
-                     statusFilter !== 'All Status' ? `No cases with ${statusFilter} status` :
-                     'Try adjusting your search or filters'}
+                    {searchFilters.query ? `No results for "${searchFilters.query}"` :
+                      dateFilter ? 'No cases with next hearing on the selected date' :
+                        departmentFilter !== 'All Departments' ? `No cases in ${departmentFilter} department` :
+                          statusFilter !== 'All Status' ? `No cases with ${statusFilter} status` :
+                            'Try adjusting your search or filters'}
                   </p>
                   {(searchFilters.query || dateFilter || departmentFilter !== 'All Departments' || statusFilter !== 'All Status') && (
                     <button
@@ -2766,7 +2977,7 @@ const DashboardContent = () => {
             )}
           </div>
         );
-      
+
       case 'cases':
       case 'active':
       case 'pending':
@@ -2776,9 +2987,9 @@ const DashboardContent = () => {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-xl font-bold text-[#1B262C]">
-                  {activePage === 'cases' ? 'All Cases' : 
-                   activePage === 'active' ? 'Active Cases' :
-                   activePage === 'pending' ? 'Pending Cases' : 'Closed Cases'}
+                  {activePage === 'cases' ? 'All Cases' :
+                    activePage === 'active' ? 'Active Cases' :
+                      activePage === 'pending' ? 'Pending Cases' : 'Closed Cases'}
                 </h2>
                 <p className="text-xs text-[#6B7280]">
                   {filteredCases.length} case{filteredCases.length !== 1 ? 's' : ''} found
@@ -2793,9 +3004,8 @@ const DashboardContent = () => {
                   value={dateFilter}
                   onChange={handleDateChange}
                   placeholder="dd/mm/yyyy"
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    dateFilter ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${dateFilter ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 />
                 {dateFilter && (
                   <button
@@ -2812,9 +3022,8 @@ const DashboardContent = () => {
                 <select
                   value={departmentFilter}
                   onChange={handleDepartmentChange}
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    departmentFilter !== 'All Departments' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${departmentFilter !== 'All Departments' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 >
                   {DEPARTMENT_OPTIONS.map(dept => (
                     <option key={dept} value={dept}>{dept}</option>
@@ -2824,9 +3033,8 @@ const DashboardContent = () => {
                 <select
                   value={statusFilter}
                   onChange={handleStatusChange}
-                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${
-                    statusFilter !== 'All Status' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
-                  }`}
+                  className={`px-2 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3282B8] w-36 ${statusFilter !== 'All Status' ? 'border-[#0F4C75] bg-[#F0F4F8]' : 'border-[#BBE1FA] bg-white'
+                    }`}
                 >
                   {STATUS_OPTIONS.map(status => (
                     <option key={status} value={status}>{status}</option>
@@ -2865,16 +3073,14 @@ const DashboardContent = () => {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-lg transition-all duration-200 whitespace-nowrap ${
-                        activeTab === tab.id
-                          ? 'bg-white text-[#0F4C75] shadow-sm'
-                          : 'text-[#6B7280] hover:text-[#1B262C]'
-                      }`}
+                      className={`px-2 py-0.5 text-[11px] font-medium rounded-lg transition-all duration-200 whitespace-nowrap ${activeTab === tab.id
+                        ? 'bg-white text-[#0F4C75] shadow-sm'
+                        : 'text-[#6B7280] hover:text-[#1B262C]'
+                        }`}
                     >
                       {tab.label} {tab.count > 0 && (
-                        <span className={`ml-0.5 ${
-                          activeTab === tab.id ? 'text-[#0F4C75]' : 'text-[#9CA3AF]'
-                        }`}>
+                        <span className={`ml-0.5 ${activeTab === tab.id ? 'text-[#0F4C75]' : 'text-[#9CA3AF]'
+                          }`}>
                           {tab.count}
                         </span>
                       )}
@@ -2903,18 +3109,18 @@ const DashboardContent = () => {
                 />
               ))}
             </div>
-            
+
             {filteredCases.length === 0 && (
               <div className="text-center py-12">
                 <div className="max-w-md mx-auto">
                   <div className="text-5xl mb-3">🔍</div>
                   <h3 className="text-base font-semibold text-[#1B262C] mb-1">No cases found</h3>
                   <p className="text-sm text-[#6B7280]">
-                    {searchFilters.query ? `No results for "${searchFilters.query}"` : 
-                     dateFilter ? 'No cases with next hearing on the selected date' : 
-                     departmentFilter !== 'All Departments' ? `No cases in ${departmentFilter} department` :
-                     statusFilter !== 'All Status' ? `No cases with ${statusFilter} status` :
-                     'Try adjusting your search or filters'}
+                    {searchFilters.query ? `No results for "${searchFilters.query}"` :
+                      dateFilter ? 'No cases with next hearing on the selected date' :
+                        departmentFilter !== 'All Departments' ? `No cases in ${departmentFilter} department` :
+                          statusFilter !== 'All Status' ? `No cases with ${statusFilter} status` :
+                            'Try adjusting your search or filters'}
                   </p>
                   {(searchFilters.query || dateFilter || departmentFilter !== 'All Departments' || statusFilter !== 'All Status') && (
                     <button
@@ -2934,20 +3140,20 @@ const DashboardContent = () => {
             )}
           </div>
         );
-      
+
       case 'calendar':
         return (
-          <CalendarView 
+          <CalendarView
             events={events}
             onAddEvent={handleAddEvent}
             onEditEvent={handleEditEvent}
             onDeleteEvent={handleDeleteEvent}
           />
         );
-      
+
       case 'reports':
         return <ReportsDashboard cases={cases} clients={clients} events={events} />;
-      
+
       default:
         return (
           <div className="bg-white rounded-2xl border border-[#BBE1FA] shadow-premium p-12 text-center">
@@ -2978,10 +3184,10 @@ const DashboardContent = () => {
     <>
       <div className="min-h-screen bg-gradient-to-br from-[#F0F4F8] via-[#F0F4F8] to-[#BBE1FA]/20 flex flex-col">
         <div className="fixed top-0 left-0 right-0 h-1 z-50 bg-gradient-to-r from-[#1B262C] via-[#0F4C75] to-[#3282B8]"></div>
-        
-        <Header 
+
+        <Header
           onAddClick={() => setIsAddModalOpen(true)}
-          onTodaySchedule={handleTodaySchedule} 
+          onTodaySchedule={handleTodaySchedule}
           stats={stats}
           cases={cases}
           onNavigate={handleNavigate}
@@ -2996,9 +3202,15 @@ const DashboardContent = () => {
           {renderContent()}
         </main>
 
-        <Footer stats={stats} onNavigate={handleNavigate} />
+        <Footer stats={stats} onNavigate={handleNavigate} activePage={activePage} isAssociate={isAssociate} />
 
-        <AddCaseModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onAdd={addCase} />
+        <AddCaseModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onAdd={addCase}
+          associates={associates}
+          currentUser={user}
+        />
 
         <EditCaseModal
           isOpen={isEditModalOpen}
@@ -3009,6 +3221,8 @@ const DashboardContent = () => {
           }}
           onUpdate={handleUpdateCase}
           onRefresh={refreshCases}
+          associates={associates}
+          currentUser={user}
         />
 
         {/* ✅ FIXED: Always render the modal, control with isOpen prop */}
@@ -3016,6 +3230,9 @@ const DashboardContent = () => {
           key={refreshTrigger}
           isOpen={!!selectedCase}
           case={selectedCase}
+          isAssociate={isAssociate}
+          associates={associates}
+          currentUser={user}
           onClose={() => {
             console.log('🔴 Closing case detail modal');
             setSelectedCase(null);
@@ -3194,7 +3411,7 @@ const DashboardContent = () => {
           onClose={() => setIsAddReferenceModalOpen(false)}
           onAdd={handleAddReferenceCase}
         />
-        
+
         <TodayScheduleModal
           isOpen={isTodayScheduleOpen}
           onClose={() => setIsTodayScheduleOpen(false)}
@@ -3252,7 +3469,7 @@ const DashboardContent = () => {
 function App() {
   return (
     <NotificationProvider>
-      <Toaster 
+      <Toaster
         position="top-right"
         toastOptions={{
           duration: 4000,
@@ -3277,13 +3494,13 @@ function App() {
           },
         }}
       />
-      
+
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
-        
+
         <Route path="/" element={
           <ProtectedRoute>
             <DashboardContent />
@@ -3304,7 +3521,7 @@ function App() {
             <DashboardContent />
           </ProtectedRoute>
         } />
-        
+
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </NotificationProvider>

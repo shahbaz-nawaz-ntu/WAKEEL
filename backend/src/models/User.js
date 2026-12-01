@@ -23,8 +23,18 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['admin', 'attorney', 'paralegal', 'client'],
+    enum: ['admin', 'attorney', 'paralegal', 'client', 'associate'],
     default: 'attorney',
+  },
+  associateId: {
+    type: String,
+    unique: true,
+    sparse: true,
+  },
+  status: {
+    type: String,
+    enum: ['active', 'inactive', 'archived'],
+    default: 'active',
   },
   avatar: {
     type: String,
@@ -34,9 +44,33 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  address: {
+    type: String,
+    default: '',
+  },
+  city: {
+    type: String,
+    default: '',
+  },
+  state: {
+    type: String,
+    default: '',
+  },
+  zipCode: {
+    type: String,
+    default: '',
+  },
+  country: {
+    type: String,
+    default: '',
+  },
   company: {
     type: String,
     default: '',
+  },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
   },
   isActive: {
     type: Boolean,

@@ -1,13 +1,30 @@
 // backend/src/controllers/commentController.js
 import Comment from '../models/Comment.js';
 import Case from '../models/Case.js';
+import {
+  isAssociateRole,
+  isCaseAssignedToUser,
+  getAssignedCaseIds,
+  canUserAccessCaseId,
+} from '../utils/caseAccess.js';
 
 // ✅ GET ALL COMMENTS
 export const getComments = async (req, res) => {
   try {
     console.log('📋 Fetching comments for user:', req.user?._id);
-    
-    const comments = await Comment.find({ userId: req.user._id })
+
+    let query = {};
+    if (isAssociateRole(req.user)) {
+      const assignedCaseIds = await getAssignedCaseIds(req.user);
+      query = {
+        $or: [
+          { caseId: { $in: assignedCaseIds } },
+          { userId: req.user._id },
+        ],
+      };
+    }
+
+    const comments = await Comment.find(query)
       .sort({ createdAt: -1 });
     
     console.log(`✅ Found ${comments.length} comments`);
@@ -30,11 +47,17 @@ export const getCommentsByCase = async (req, res) => {
   try {
     const { caseId } = req.params;
     console.log(`📋 Fetching comments for case: ${caseId}`);
-    
-    const comments = await Comment.find({ 
-      caseId, 
-      userId: req.user._id 
-    }).sort({ createdAt: -1 });
+
+    const hasAccess = await canUserAccessCaseId(caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+
+    const comments = await Comment.find({ caseId })
+      .sort({ createdAt: -1 });
     
     res.status(200).json({
       success: true,
@@ -81,10 +104,17 @@ export const createComment = async (req, res) => {
         error: 'Case not found'
       });
     }
+
+    if (isAssociateRole(req.user) && !isCaseAssignedToUser(caseExists, req.user)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
     
     const comment = new Comment({
       caseId,
-      commentedBy: commentedBy || 'Unknown User',
+      commentedBy: commentedBy || req.user?.name || 'Unknown User',
       remarks: remarks || '',
       requestToClientDepartment: requestToClientDepartment || '',
       clientDepartments: clientDepartments || '',
@@ -116,12 +146,20 @@ export const updateComment = async (req, res) => {
     const { id } = req.params;
     console.log(`📝 Updating comment: ${id}`);
     
-    const comment = await Comment.findOne({ _id: id, userId: req.user._id });
+    const comment = await Comment.findById(id);
     
     if (!comment) {
       return res.status(404).json({
         success: false,
         error: 'Comment not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(comment.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
     
@@ -165,12 +203,20 @@ export const deleteComment = async (req, res) => {
     const { id } = req.params;
     console.log(`🗑️ Deleting comment: ${id}`);
     
-    const comment = await Comment.findOne({ _id: id, userId: req.user._id });
+    const comment = await Comment.findById(id);
     
     if (!comment) {
       return res.status(404).json({
         success: false,
         error: 'Comment not found'
+      });
+    }
+
+    const hasAccess = await canUserAccessCaseId(comment.caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
       });
     }
     

@@ -2,6 +2,11 @@
 import express from 'express';
 import Case from '../models/Case.js';
 import { authenticateToken } from '../middleware/auth.js';
+import {
+  isAssociateRole,
+  isCaseAssignedToUser,
+  getAssignedCaseQuery,
+} from '../utils/caseAccess.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -64,7 +69,7 @@ const fileFilter = (req, file, cb) => {
     'image/gif',
     'text/plain'
   ];
-  
+
   if (allowedTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
@@ -99,11 +104,11 @@ const uploadFiles = upload.fields([
 const generateCaseNumber = async () => {
   const year = new Date().getFullYear();
   const prefix = `${year}-CV-`;
-  
-  const lastCase = await Case.findOne({ 
-    caseNumber: { $regex: `^${prefix}` } 
+
+  const lastCase = await Case.findOne({
+    caseNumber: { $regex: `^${prefix}` }
   }).sort({ caseNumber: -1 });
-  
+
   let nextNumber = 1;
   if (lastCase && lastCase.caseNumber) {
     const match = lastCase.caseNumber.match(/\d+$/);
@@ -111,16 +116,16 @@ const generateCaseNumber = async () => {
       nextNumber = parseInt(match[0]) + 1;
     }
   }
-  
+
   const paddedNumber = String(nextNumber).padStart(4, '0');
   const caseNumber = `${prefix}${paddedNumber}`;
-  
+
   const existing = await Case.findOne({ caseNumber });
   if (existing) {
     console.log(`⚠️ Case number ${caseNumber} already exists, generating new one...`);
     return generateCaseNumber();
   }
-  
+
   return caseNumber;
 };
 
@@ -132,14 +137,16 @@ const generateCaseNumber = async () => {
 router.get('/', authenticateToken, async (req, res) => {
   try {
     console.log('📥 Fetching all cases...');
-    const cases = await Case.find({}).sort({ createdAt: -1 });
+    const query = isAssociateRole(req.user) ? getAssignedCaseQuery(req.user) : {};
+    const cases = await Case.find(query).sort({ createdAt: -1 });
     console.log(`📊 Found ${cases.length} cases`);
-    
+
     const formattedCases = cases.map(c => {
       const obj = c.toJSON ? c.toJSON() : { ...c };
       return {
         ...obj,
         id: obj._id?.toString() || obj.id,
+        assignedToUser: obj.assignedToUser ? obj.assignedToUser.toString() : '',
         nameOfCourt: obj.nameOfCourt || '',
         natureOfCase: obj.natureOfCase || '',
         nextDateOfHearing: obj.nextDateOfHearing || '',
@@ -158,7 +165,7 @@ router.get('/', authenticateToken, async (req, res) => {
         defendant: obj.defendant || '',
       };
     });
-    
+
     res.json({
       success: true,
       count: formattedCases.length,
@@ -180,12 +187,16 @@ router.get('/:id', authenticateToken, async (req, res) => {
     if (!caseItem) {
       return res.status(404).json({ success: false, error: 'Case not found' });
     }
+    if (isAssociateRole(req.user) && !isCaseAssignedToUser(caseItem, req.user)) {
+      return res.status(403).json({ success: false, error: 'Access denied' });
+    }
     const obj = caseItem.toJSON ? caseItem.toJSON() : { ...caseItem };
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       data: {
         ...obj,
         id: obj._id?.toString() || obj.id,
+        assignedToUser: obj.assignedToUser ? obj.assignedToUser.toString() : '',
         nameOfCourt: obj.nameOfCourt || '',
         natureOfCase: obj.natureOfCase || '',
         nextDateOfHearing: obj.nextDateOfHearing || '',
@@ -208,18 +219,21 @@ router.get('/:id', authenticateToken, async (req, res) => {
 // ============================================
 router.post('/', authenticateToken, uploadFiles, async (req, res) => {
   try {
+    if (isAssociateRole(req.user)) {
+      return res.status(403).json({ success: false, error: 'Associates cannot create cases' });
+    }
     console.log('📥 ========== CREATE CASE WITH FILES ==========');
     console.log('📥 Body keys:', Object.keys(req.body));
     console.log('📥 Files:', req.files ? Object.keys(req.files) : 'No files');
-    
+
     // ✅ Get file paths from uploaded files
     const summonFile = req.files?.summonFile?.[0];
     const plaintFile = req.files?.plaintFile?.[0];
     const departmentalFile = req.files?.departmentalFile?.[0];
-    
+
     // ✅ GENERATE UNIQUE CASE NUMBER
     let caseNumber = req.body.caseNumber;
-    
+
     if (!caseNumber || caseNumber === '' || caseNumber === 'auto' || caseNumber === '2024-CV-0000') {
       caseNumber = await generateCaseNumber();
       console.log(`🆔 Auto-generated case number: ${caseNumber}`);
@@ -231,13 +245,13 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
         console.log(`🆔 New case number: ${caseNumber}`);
       }
     }
-    
+
     // ✅ Parse JSON fields if they came as strings
     let lawOfficer = req.body.lawOfficer;
     let alternateLawOfficer = req.body.alternateLawOfficer;
     let writtenStatements = req.body.writtenStatements;
     let attachments = req.body.attachments;
-    
+
     try {
       if (typeof lawOfficer === 'string') lawOfficer = JSON.parse(lawOfficer);
       if (typeof alternateLawOfficer === 'string') alternateLawOfficer = JSON.parse(alternateLawOfficer);
@@ -246,7 +260,7 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
     } catch (e) {
       console.log('⚠️ Some fields were not JSON strings, using as-is');
     }
-    
+
     // ✅ COMPLETE CASE DATA
     const caseData = {
       caseNumber: caseNumber,
@@ -275,21 +289,21 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
         plaintFilePath: plaintFile ? `/uploads/${plaintFile.filename}` : '',
         departmentalFilePath: departmentalFile ? `/uploads/${departmentalFile.filename}` : '',
       },
-      lawOfficer: lawOfficer || { 
-        type: 'Department Representative', 
-        name: '', 
-        designation: '', 
-        officeAddress: '', 
-        officialNumber: '', 
-        cellNumber: '' 
+      lawOfficer: lawOfficer || {
+        type: 'Department Representative',
+        name: '',
+        designation: '',
+        officeAddress: '',
+        officialNumber: '',
+        cellNumber: ''
       },
-      alternateLawOfficer: alternateLawOfficer || { 
-        type: 'Department Representative', 
-        name: '', 
-        designation: '', 
-        officeAddress: '', 
-        officialNumber: '', 
-        cellNumber: '' 
+      alternateLawOfficer: alternateLawOfficer || {
+        type: 'Department Representative',
+        name: '',
+        designation: '',
+        officeAddress: '',
+        officialNumber: '',
+        cellNumber: ''
       },
       writtenStatements: writtenStatements || [],
       status: req.body.status || 'active',
@@ -327,7 +341,7 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    
+
     console.log('📦 Final case data:', {
       caseNumber: caseData.caseNumber,
       copyOfSummon: caseData.copyOfSummon,
@@ -335,7 +349,7 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
       relevantDepartmentalRecord: caseData.relevantDepartmentalRecord,
       attachments: caseData.attachments,
     });
-    
+
     // ✅ Create case with unique number
     let savedCase;
     try {
@@ -353,14 +367,15 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
         throw error;
       }
     }
-    
+
     console.log('✅ Case created:', savedCase._id);
     console.log('✅ Case number:', savedCase.caseNumber);
-    
+
     const obj = savedCase.toJSON ? savedCase.toJSON() : { ...savedCase };
     const formattedCase = {
       ...obj,
       id: obj._id?.toString() || obj.id,
+      assignedToUser: obj.assignedToUser ? obj.assignedToUser.toString() : '',
       nameOfCourt: obj.nameOfCourt || '',
       natureOfCase: obj.natureOfCase || '',
       nextDateOfHearing: obj.nextDateOfHearing || '',
@@ -371,18 +386,18 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
       alternateLawOfficer: obj.alternateLawOfficer || { type: 'Department Representative', name: '', designation: '', officeAddress: '', officialNumber: '', cellNumber: '' },
       writtenStatements: obj.writtenStatements || [],
     };
-    
-    res.status(201).json({ 
-      success: true, 
+
+    res.status(201).json({
+      success: true,
       data: formattedCase,
       message: 'Case created successfully'
     });
   } catch (error) {
     console.error('❌ Error creating case:', error);
-    res.status(400).json({ 
-      success: false, 
+    res.status(400).json({
+      success: false,
       error: error.message,
-      stack: error.stack 
+      stack: error.stack
     });
   }
 });
@@ -392,30 +407,33 @@ router.post('/', authenticateToken, uploadFiles, async (req, res) => {
 // ============================================
 router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
   try {
+    if (isAssociateRole(req.user)) {
+      return res.status(403).json({ success: false, error: 'Associates cannot modify case information' });
+    }
     const caseId = req.params.id;
     console.log(`📝 Updating case: ${caseId}`);
     console.log('📝 Update data:', JSON.stringify(req.body, null, 2));
     console.log('📝 Files:', req.files ? Object.keys(req.files) : 'No files');
-    
+
     const existingCase = await Case.findById(caseId);
     if (!existingCase) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Case not found' 
+      return res.status(404).json({
+        success: false,
+        error: 'Case not found'
       });
     }
-    
+
     // ✅ Get file paths from uploaded files
     const summonFile = req.files?.summonFile?.[0];
     const plaintFile = req.files?.plaintFile?.[0];
     const departmentalFile = req.files?.departmentalFile?.[0];
-    
+
     // ✅ Parse JSON fields if they came as strings
     let lawOfficer = req.body.lawOfficer;
     let alternateLawOfficer = req.body.alternateLawOfficer;
     let writtenStatements = req.body.writtenStatements;
     let attachments = req.body.attachments;
-    
+
     try {
       if (typeof lawOfficer === 'string') lawOfficer = JSON.parse(lawOfficer);
       if (typeof alternateLawOfficer === 'string') alternateLawOfficer = JSON.parse(alternateLawOfficer);
@@ -424,7 +442,7 @@ router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
     } catch (e) {
       console.log('⚠️ Some fields were not JSON strings, using as-is');
     }
-    
+
     // ✅ Prepare attachments with file paths
     const attachmentsData = {
       copyOfSummon: req.body.copyOfSummon || existingCase.attachments?.copyOfSummon || '',
@@ -434,7 +452,7 @@ router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
       plaintFilePath: plaintFile ? `/uploads/${plaintFile.filename}` : existingCase.attachments?.plaintFilePath || '',
       departmentalFilePath: departmentalFile ? `/uploads/${departmentalFile.filename}` : existingCase.attachments?.departmentalFilePath || '',
     };
-    
+
     // ✅ BUILD COMPLETE UPDATE OBJECT
     const updateData = {
       caseNumber: req.body.caseNumber || existingCase.caseNumber,
@@ -456,21 +474,21 @@ router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
       copyOfPlaint: req.body.copyOfPlaint || existingCase.copyOfPlaint || '',
       relevantDepartmentalRecord: req.body.relevantDepartmentalRecord || existingCase.relevantDepartmentalRecord || '',
       attachments: attachmentsData,
-      lawOfficer: lawOfficer || existingCase.lawOfficer || { 
-        type: 'Department Representative', 
-        name: '', 
-        designation: '', 
-        officeAddress: '', 
-        officialNumber: '', 
-        cellNumber: '' 
+      lawOfficer: lawOfficer || existingCase.lawOfficer || {
+        type: 'Department Representative',
+        name: '',
+        designation: '',
+        officeAddress: '',
+        officialNumber: '',
+        cellNumber: ''
       },
-      alternateLawOfficer: alternateLawOfficer || existingCase.alternateLawOfficer || { 
-        type: 'Department Representative', 
-        name: '', 
-        designation: '', 
-        officeAddress: '', 
-        officialNumber: '', 
-        cellNumber: '' 
+      alternateLawOfficer: alternateLawOfficer || existingCase.alternateLawOfficer || {
+        type: 'Department Representative',
+        name: '',
+        designation: '',
+        officeAddress: '',
+        officialNumber: '',
+        cellNumber: ''
       },
       writtenStatements: writtenStatements || existingCase.writtenStatements || [],
       status: req.body.status || existingCase.status,
@@ -505,32 +523,33 @@ router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
       date: req.body.date || existingCase.date,
       updatedAt: new Date()
     };
-    
+
     console.log('📝 Update data prepared');
-    
+
     const updatedCase = await Case.findByIdAndUpdate(
       caseId,
       updateData,
-      { 
+      {
         new: true,
         runValidators: true,
         context: 'query'
       }
     );
-    
+
     if (!updatedCase) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Case not found after update' 
+      return res.status(404).json({
+        success: false,
+        error: 'Case not found after update'
       });
     }
-    
+
     console.log('✅ Case updated successfully:', updatedCase._id);
-    
+
     const obj = updatedCase.toJSON ? updatedCase.toJSON() : { ...updatedCase };
     const formattedCase = {
       ...obj,
       id: obj._id?.toString() || obj.id,
+      assignedToUser: obj.assignedToUser ? obj.assignedToUser.toString() : '',
       nameOfCourt: obj.nameOfCourt || '',
       natureOfCase: obj.natureOfCase || '',
       nextDateOfHearing: obj.nextDateOfHearing || '',
@@ -541,18 +560,18 @@ router.put('/:id', authenticateToken, uploadFiles, async (req, res) => {
       alternateLawOfficer: obj.alternateLawOfficer || { type: 'Department Representative', name: '', designation: '', officeAddress: '', officialNumber: '', cellNumber: '' },
       writtenStatements: obj.writtenStatements || [],
     };
-    
-    res.json({ 
-      success: true, 
+
+    res.json({
+      success: true,
       data: formattedCase,
       message: 'Case updated successfully'
     });
   } catch (error) {
     console.error('❌ Error updating case:', error);
-    res.status(400).json({ 
-      success: false, 
+    res.status(400).json({
+      success: false,
       error: error.message,
-      stack: error.stack 
+      stack: error.stack
     });
   }
 });
@@ -565,7 +584,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
     const caseId = req.params.id;
     console.log(`📝 PATCH updating case: ${caseId}`);
     console.log('📝 PATCH data:', JSON.stringify(req.body, null, 2));
-    
+
     // Validate case ID
     if (!caseId || caseId === 'undefined' || caseId === 'null') {
       return res.status(400).json({
@@ -573,7 +592,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         error: 'Invalid case ID'
       });
     }
-    
+
     const existingCase = await Case.findById(caseId);
     if (!existingCase) {
       return res.status(404).json({
@@ -581,15 +600,36 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         error: 'Case not found'
       });
     }
-    
-    // ✅ Clean up the update data - remove undefined values
+
+    if (isAssociateRole(req.user)) {
+      if (!isCaseAssignedToUser(existingCase, req.user)) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied'
+        });
+      }
+      const allowedAssociateKeys = ['viewedAt', 'isNew'];
+      const hasDisallowedKeys = Object.keys(req.body || {}).some((key) => !allowedAssociateKeys.includes(key));
+      if (hasDisallowedKeys) {
+        return res.status(403).json({
+          success: false,
+          error: 'Associates cannot modify case information or close cases'
+        });
+      }
+    }
+
+    // ✅ Clean up the update data - remove undefined values (allow null for assignedToUser unassign)
     const updateData = { ...req.body };
     Object.keys(updateData).forEach(key => {
-      if (updateData[key] === undefined || updateData[key] === null) {
+      if (key === 'assignedToUser') {
+        if (!updateData[key]) {
+          updateData[key] = null;
+        }
+      } else if (updateData[key] === undefined || updateData[key] === null) {
         delete updateData[key];
       }
     });
-    
+
     // ✅ Handle attachments specially if they're being updated
     if (updateData.attachments) {
       // Merge with existing attachments
@@ -598,7 +638,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         ...updateData.attachments
       };
     }
-    
+
     // ✅ Handle direct attachment fields
     const attachmentFields = ['copyOfSummon', 'copyOfPlaint', 'relevantDepartmentalRecord'];
     attachmentFields.forEach(field => {
@@ -610,7 +650,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         updateData.attachments[field] = updateData[field];
       }
     });
-    
+
     // ✅ Handle URL fields
     const urlFields = ['copyOfSummonUrl', 'copyOfPlaintUrl', 'relevantDepartmentalRecordUrl'];
     urlFields.forEach(field => {
@@ -619,12 +659,12 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         updateData[field] = updateData[field];
       }
     });
-    
+
     // ✅ Set updated timestamp
     updateData.updatedAt = new Date();
-    
+
     console.log('📝 Cleaned PATCH data:', JSON.stringify(updateData, null, 2));
-    
+
     // ✅ Update the case with PATCH
     const updatedCase = await Case.findByIdAndUpdate(
       caseId,
@@ -635,20 +675,21 @@ router.patch('/:id', authenticateToken, async (req, res) => {
         context: 'query'
       }
     );
-    
+
     if (!updatedCase) {
       return res.status(404).json({
         success: false,
         error: 'Case not found after update'
       });
     }
-    
+
     console.log('✅ Case PATCH updated successfully:', updatedCase._id);
-    
+
     const obj = updatedCase.toJSON ? updatedCase.toJSON() : { ...updatedCase };
     const formattedCase = {
       ...obj,
       id: obj._id?.toString() || obj.id,
+      assignedToUser: obj.assignedToUser ? obj.assignedToUser.toString() : '',
       nameOfCourt: obj.nameOfCourt || '',
       natureOfCase: obj.natureOfCase || '',
       nextDateOfHearing: obj.nextDateOfHearing || '',
@@ -659,7 +700,7 @@ router.patch('/:id', authenticateToken, async (req, res) => {
       alternateLawOfficer: obj.alternateLawOfficer || { type: 'Department Representative', name: '', designation: '', officeAddress: '', officialNumber: '', cellNumber: '' },
       writtenStatements: obj.writtenStatements || [],
     };
-    
+
     res.json({
       success: true,
       data: formattedCase,
@@ -678,39 +719,45 @@ router.patch('/:id', authenticateToken, async (req, res) => {
 // PATCH update case status
 router.patch('/:id/status', authenticateToken, async (req, res) => {
   try {
-    const { status } = req.body;
-    console.log(`📝 Updating status for case: ${req.params.id} → ${status}`);
-    
-    if (!status || !['active', 'pending', 'closed'].includes(status)) {
-      return res.status(400).json({ 
-        success: false, 
-        error: 'Invalid status. Must be: active, pending, or closed' 
+    if (isAssociateRole(req.user)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Associates cannot change case status or close cases'
       });
     }
-    
+    const { status } = req.body;
+    console.log(`📝 Updating status for case: ${req.params.id} → ${status}`);
+
+    if (!status || !['active', 'pending', 'closed'].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid status. Must be: active, pending, or closed'
+      });
+    }
+
     const updatedCase = await Case.findByIdAndUpdate(
       req.params.id,
-      { 
+      {
         status: status,
         updatedAt: new Date()
       },
       { new: true }
     );
-    
+
     if (!updatedCase) {
       return res.status(404).json({ success: false, error: 'Case not found' });
     }
-    
+
     console.log('✅ Case status updated:', updatedCase._id, '→', status);
-    
+
     const obj = updatedCase.toJSON ? updatedCase.toJSON() : { ...updatedCase };
     const formattedCase = {
       ...obj,
       id: obj._id?.toString() || obj.id,
     };
-    
-    res.json({ 
-      success: true, 
+
+    res.json({
+      success: true,
       data: formattedCase,
       message: `Status updated to ${status}`
     });
@@ -723,6 +770,12 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
 // DELETE case
 router.delete('/:id', authenticateToken, async (req, res) => {
   try {
+    if (isAssociateRole(req.user)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Associates cannot delete cases'
+      });
+    }
     console.log('🗑️ Deleting case:', req.params.id);
     const deletedCase = await Case.findByIdAndDelete(req.params.id);
     if (!deletedCase) {
