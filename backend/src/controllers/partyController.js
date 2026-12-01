@@ -1,5 +1,12 @@
 // backend/src/controllers/partyController.js
 import Party from '../models/Party.js';
+import Case from '../models/Case.js';
+import {
+  isAssociateRole,
+  isCaseAssignedToUser,
+  getAssignedCaseIds,
+  canUserAccessCaseId,
+} from '../utils/caseAccess.js';
 
 // ✅ GET ALL PARTIES
 export const getParties = async (req, res) => {
@@ -13,7 +20,18 @@ export const getParties = async (req, res) => {
       });
     }
     
-    const parties = await Party.find({ userId: req.user._id })
+    let query = {};
+    if (isAssociateRole(req.user)) {
+      const assignedCaseIds = await getAssignedCaseIds(req.user);
+      query = {
+        $or: [
+          { caseId: { $in: assignedCaseIds } },
+          { userId: req.user._id },
+        ],
+      };
+    }
+
+    const parties = await Party.find(query)
       .sort({ createdAt: -1 });
     
     console.log(`✅ Found ${parties.length} parties`);
@@ -44,10 +62,16 @@ export const getPartiesByCase = async (req, res) => {
       });
     }
     
-    const parties = await Party.find({ 
-      caseId, 
-      userId: req.user._id 
-    }).sort({ createdAt: -1 });
+    const hasAccess = await canUserAccessCaseId(caseId, req.user);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+
+    const parties = await Party.find({ caseId })
+      .sort({ createdAt: -1 });
     
     console.log(`✅ Found ${parties.length} parties for case`);
     
@@ -85,6 +109,22 @@ export const createParty = async (req, res) => {
         error: 'Type and Name are required'
       });
     }
+
+    if (caseId) {
+      const caseExists = await Case.findById(caseId);
+      if (!caseExists) {
+        return res.status(404).json({
+          success: false,
+          error: 'Case not found'
+        });
+      }
+      if (isAssociateRole(req.user) && !isCaseAssignedToUser(caseExists, req.user)) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied'
+        });
+      }
+    }
     
     const party = new Party({
       type,
@@ -93,7 +133,7 @@ export const createParty = async (req, res) => {
       email: email || '-',
       cnic: cnic || '-',
       address: address || '-',
-      createdBy: createdBy || 'Current User',
+      createdBy: createdBy || req.user?.name || 'Current User',
       userId: req.user?._id || null,  // ✅ FIX: req.user available hai toh use karein
       caseId: caseId || null
     });
@@ -127,13 +167,25 @@ export const updateParty = async (req, res) => {
       });
     }
     
-    const party = await Party.findOne({ _id: id, userId: req.user._id });
+    const party = await Party.findById(id);
     
     if (!party) {
       return res.status(404).json({
         success: false,
         error: 'Party not found'
       });
+    }
+
+    if (isAssociateRole(req.user)) {
+      const hasAccess = party.caseId
+        ? await canUserAccessCaseId(party.caseId, req.user)
+        : String(party.userId || '') === String(req.user._id);
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied'
+        });
+      }
     }
     
     const { type, name, phone, email, cnic, address, createdBy, caseId } = req.body;
@@ -176,13 +228,25 @@ export const deleteParty = async (req, res) => {
       });
     }
     
-    const party = await Party.findOne({ _id: id, userId: req.user._id });
+    const party = await Party.findById(id);
     
     if (!party) {
       return res.status(404).json({
         success: false,
         error: 'Party not found'
       });
+    }
+
+    if (isAssociateRole(req.user)) {
+      const hasAccess = party.caseId
+        ? await canUserAccessCaseId(party.caseId, req.user)
+        : String(party.userId || '') === String(req.user._id);
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied'
+        });
+      }
     }
     
     await party.deleteOne();

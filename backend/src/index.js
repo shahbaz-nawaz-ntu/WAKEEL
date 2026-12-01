@@ -30,6 +30,7 @@ import commentRoutes from './routes/commentRoutes.js';
 import proceedingRoutes from './routes/proceedingRoutes.js';
 import partyRoutes from './routes/partyRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import associateRoutes from './routes/associateRoutes.js';
 
 console.log('📦 Loading environment variables...');
 dotenv.config();
@@ -543,6 +544,7 @@ app.use('/api/comments', commentRoutes);
 app.use('/api/proceedings', proceedingRoutes);
 app.use('/api/parties', partyRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/associates', associateRoutes);
 
 // ============================================
 // ERROR HANDLER

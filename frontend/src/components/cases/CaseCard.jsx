@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { 
-  FaEye, 
-  FaEdit, 
-  FaTrash, 
+import {
+  FaEye,
+  FaEdit,
+  FaTrash,
   FaFileAlt,
   FaExclamationTriangle,
   FaFilePdf,
@@ -206,22 +206,33 @@ const PartyEditModal = ({ isOpen, caseItem, onClose, onSave }) => {
 };
 
 // ===== MAIN CASE CARD =====
-const CaseCard = ({ 
-  case: caseItem, 
-  onView, 
-  onEdit, 
-  onStatusChange, 
-  onDelete, 
+const CaseCard = ({
+  case: caseItem,
+  onView,
+  onEdit,
+  onStatusChange,
+  onDelete,
   isNew = false,
   onRefresh,
   onPartyUpdate,
-  onDepartmentClick
+  onDepartmentClick,
+  isAssociate = false,
+  associates = [],
+  currentUser = null
 }) => {
+  const effectiveIsAssociate = isAssociate || (() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('user') || 'null');
+      return ['associate', 'attorney'].includes((stored?.role || '').toLowerCase());
+    } catch {
+      return false;
+    }
+  })();
   const [showViewModal, setShowViewModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showPartyModal, setShowPartyModal] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  
+
   if (!caseItem) return null;
 
   const getStatusConfig = (status) => {
@@ -236,10 +247,10 @@ const CaseCard = ({
   const formatDate = (date) => {
     if (!date) return '—';
     try {
-      return new Date(date).toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric', 
-        year: 'numeric' 
+      return new Date(date).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
       });
     } catch {
       return '—';
@@ -251,12 +262,12 @@ const CaseCard = ({
     const plaintiff = caseItem.plaintiff || '';
     const defendant = caseItem.defendant || '';
     const caseTitle = caseItem.caseTitle || caseItem.title || '';
-    
+
     // If both plaintiff and defendant exist, show "Plaintiff VS Defendant"
     if (plaintiff && defendant) {
       return `${plaintiff} VS ${defendant}`;
     }
-    
+
     // If only plaintiff exists
     if (plaintiff) {
       // If there's also a case title, combine them
@@ -265,7 +276,7 @@ const CaseCard = ({
       }
       return plaintiff;
     }
-    
+
     // If only defendant exists
     if (defendant) {
       if (caseTitle && caseTitle !== 'N/A' && caseTitle !== '') {
@@ -273,12 +284,12 @@ const CaseCard = ({
       }
       return defendant;
     }
-    
+
     // Fallback to case title
     if (caseTitle && caseTitle !== 'N/A' && caseTitle !== '') {
       return caseTitle;
     }
-    
+
     return 'Untitled Case';
   };
 
@@ -286,7 +297,7 @@ const CaseCard = ({
   const getVSDisplay = () => {
     const plaintiff = caseItem.plaintiff || '';
     const defendant = caseItem.defendant || '';
-    
+
     if (plaintiff && defendant) {
       return `${plaintiff} VS ${defendant}`;
     }
@@ -300,10 +311,10 @@ const CaseCard = ({
 
   // Department
   const getDepartment = () => {
-    return caseItem.department || 
-           caseItem.clientDepartment || 
-           caseItem.caseDepartment || 
-           '';
+    return caseItem.department ||
+      caseItem.clientDepartment ||
+      caseItem.caseDepartment ||
+      '';
   };
 
   // Nature of Case
@@ -333,7 +344,7 @@ const CaseCard = ({
 
   // Attachments
   const hasAttachments = () => {
-    return !!(caseItem.copyOfSummon || caseItem.copyOfPlaint || 
+    return !!(caseItem.copyOfSummon || caseItem.copyOfPlaint ||
       caseItem.relevantDepartmentalRecord || caseItem.attachments?.copyOfSummon ||
       caseItem.attachments?.copyOfPlaint || caseItem.attachments?.relevantDepartmentalRecord ||
       (caseItem.attachments && caseItem.attachments.length > 0));
@@ -364,7 +375,7 @@ const CaseCard = ({
   const getDocumentStatusText = () => {
     const hasAttach = hasAttachments();
     const hasStatements = hasWrittenStatements();
-    
+
     if (hasAttach && hasStatements) return 'Has attachments & statements';
     if (hasAttach) return 'Has attachments';
     if (hasStatements) return `${caseItem.writtenStatements.length} statement(s)`;
@@ -415,12 +426,11 @@ const CaseCard = ({
 
   return (
     <>
-      <div 
-        className={`group relative bg-white rounded-xl overflow-hidden transition-all duration-300 border h-full flex flex-col ${
-          isHovered 
-            ? 'border-[#3282B8] shadow-xl shadow-[#0F4C75]/15 -translate-y-1' 
-            : 'border-gray-200 shadow-sm hover:shadow-md'
-        }`}
+      <div
+        className={`group relative bg-white rounded-xl overflow-hidden transition-all duration-300 border h-full flex flex-col ${isHovered
+          ? 'border-[#3282B8] shadow-xl shadow-[#0F4C75]/15 -translate-y-1'
+          : 'border-gray-200 shadow-sm hover:shadow-md'
+          }`}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
@@ -435,14 +445,14 @@ const CaseCard = ({
               <h3 className="font-bold text-[#1B262C] text-base truncate">
                 {fullCaseTitle}
               </h3>
-              
+
               {/* ✅ VS Display - Second line if needed */}
               {vsDisplay && (
                 <p className="text-[10px] text-gray-400 truncate">
                   {vsDisplay}
                 </p>
               )}
-              
+
               {/* ===== BADGES ===== */}
               <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                 {caseNumber && (
@@ -515,9 +525,8 @@ const CaseCard = ({
 
           {/* ===== LAW OFFICER ===== */}
           {(hasLawOfficer() || hasAlternateLawOfficer()) && (
-            <div className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border transition-all duration-200 mb-2 flex-shrink-0 ${
-              isHovered ? 'bg-[#3282B8]/5 border-[#3282B8]/30' : 'bg-gray-50 border-gray-200'
-            }`}>
+            <div className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border transition-all duration-200 mb-2 flex-shrink-0 ${isHovered ? 'bg-[#3282B8]/5 border-[#3282B8]/30' : 'bg-gray-50 border-gray-200'
+              }`}>
               <FaUser className="text-[10px] text-[#3282B8] flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-[6px] text-gray-400 tracking-wider font-medium">LAW OFFICER</p>
@@ -542,9 +551,8 @@ const CaseCard = ({
           )}
 
           {/* ===== DOCUMENT STATUS ===== */}
-          <div className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all duration-200 mb-2 flex-shrink-0 ${
-            isHovered ? 'bg-[#3282B8]/5 border-[#3282B8]/30' : 'bg-gray-50 border-gray-200'
-          }`}>
+          <div className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border transition-all duration-200 mb-2 flex-shrink-0 ${isHovered ? 'bg-[#3282B8]/5 border-[#3282B8]/30' : 'bg-gray-50 border-gray-200'
+            }`}>
             <div className="flex items-center gap-1.5">
               {getDocumentIcon()}
               <span className="text-[9px] font-medium text-[#1B262C]">Documents</span>
@@ -572,37 +580,37 @@ const CaseCard = ({
                   e.stopPropagation();
                   setShowViewModal(true);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-[9px] font-medium rounded-lg transition-all duration-200 ${
-                  isHovered 
-                    ? 'bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white shadow-md shadow-[#0F4C75]/20' 
-                    : 'text-[#0F4C75] bg-[#3282B8]/10 hover:bg-[#3282B8]/20'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-[9px] font-medium rounded-lg transition-all duration-200 ${isHovered
+                  ? 'bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white shadow-md shadow-[#0F4C75]/20'
+                  : 'text-[#0F4C75] bg-[#3282B8]/10 hover:bg-[#3282B8]/20'
+                  }`}
               >
                 <FaEye className="text-[8px]" /> View
               </button>
-              
+
+              {!effectiveIsAssociate && (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   if (onEdit) onEdit(caseItem);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-[9px] font-medium rounded-lg transition-all duration-200 ${
-                  isHovered 
-                    ? 'bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white shadow-md shadow-[#0F4C75]/20' 
-                    : 'text-[#0F4C75] bg-[#3282B8]/10 hover:bg-[#3282B8]/20'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-[9px] font-medium rounded-lg transition-all duration-200 ${isHovered
+                  ? 'bg-gradient-to-r from-[#0F4C75] to-[#3282B8] text-white shadow-md shadow-[#0F4C75]/20'
+                  : 'text-[#0F4C75] bg-[#3282B8]/10 hover:bg-[#3282B8]/20'
+                  }`}
               >
                 <FaEdit className="text-[8px]" /> Edit
               </button>
+              )}
             </div>
 
+            {!effectiveIsAssociate && (
             <div className="flex items-center gap-1.5">
               <select
                 value={caseItem.status || 'active'}
                 onChange={(e) => handleStatusChange(e.target.value)}
-                className={`text-[8px] px-2 py-1 bg-gray-50 border rounded-lg text-[#1B262C] focus:border-[#3282B8] outline-none cursor-pointer appearance-none pr-5 ${
-                  isHovered ? 'border-[#3282B8]/40' : 'border-gray-200'
-                }`}
+                className={`text-[8px] px-2 py-1 bg-gray-50 border rounded-lg text-[#1B262C] focus:border-[#3282B8] outline-none cursor-pointer appearance-none pr-5 ${isHovered ? 'border-[#3282B8]/40' : 'border-gray-200'
+                  }`}
                 style={{
                   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 0l3 4 3-4z' fill='%239CA3AF'/%3E%3C/svg%3E")`,
                   backgroundRepeat: 'no-repeat',
@@ -620,23 +628,23 @@ const CaseCard = ({
                   e.stopPropagation();
                   handleDeleteClick();
                 }}
-                className={`p-1.5 rounded-lg transition-all duration-200 ${
-                  isHovered 
-                    ? 'text-red-500 hover:bg-red-50' 
-                    : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
-                }`}
+                className={`p-1.5 rounded-lg transition-all duration-200 ${isHovered
+                  ? 'text-red-500 hover:bg-red-50'
+                  : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
+                  }`}
               >
                 <FaTrash className="text-[10px]" />
               </button>
             </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* VIEW MODAL */}
       {showViewModal && (
-        <CaseDetailModal 
-          key={caseItem.id || caseItem._id} 
+        <CaseDetailModal
+          key={caseItem.id || caseItem._id}
           isOpen={showViewModal}
           case={caseItem}
           onClose={() => setShowViewModal(false)}
@@ -645,6 +653,9 @@ const CaseCard = ({
           onDelete={onDelete}
           onDeleteComplete={() => setShowViewModal(false)}
           onRefresh={handleRefresh}
+          isAssociate={effectiveIsAssociate}
+          associates={associates}
+          currentUser={currentUser}
         />
       )}
 

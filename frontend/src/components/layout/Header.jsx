@@ -1,11 +1,11 @@
 // src/components/layout/Header.jsx - Updated with Real-time Notifications
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  FaUserCircle, 
-  FaCog, 
-  FaSignOutAlt, 
-  FaSearch, 
-  FaBell, 
+import {
+  FaUserCircle,
+  FaCog,
+  FaSignOutAlt,
+  FaSearch,
+  FaBell,
   FaHome,
   FaUsers,
   FaCalendarAlt,
@@ -21,21 +21,22 @@ import {
   FaList,
   FaFolderOpen,
   FaTimes,
-  FaCalendarDay  // ✅ ADDED: For Today's Schedule icon
+  FaCalendarDay,  // ✅ ADDED: For Today's Schedule icon
+  FaUserTie
 } from 'react-icons/fa';
 import { GiScales } from 'react-icons/gi';
 import LogoutModal from '../common/LogoutModal';
 import { useNotifications } from '../../contexts/NotificationContext';
 
-const Header = ({ 
-  onAddClick, 
-  stats, 
-  cases, 
-  onNavigate, 
-  activePage, 
+const Header = ({
+  onAddClick,
+  stats,
+  cases,
+  onNavigate,
+  activePage,
   onMenuClick,
   user: propUser = null,
-  onLogout = () => {},
+  onLogout = () => { },
   solvedCases = [],
   referenceCases = [],
   onTodaySchedule  // ✅ ADDED: New prop for Today's Schedule
@@ -44,27 +45,27 @@ const Header = ({
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCasesDropdownOpen, setIsCasesDropdownOpen] = useState(false);
+  const [isClientsDropdownOpen, setIsClientsDropdownOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isHoveringCases, setIsHoveringCases] = useState(false);
   const [localUser, setLocalUser] = useState(null);
-  
+
   // ✅ Get real-time notifications from context
-  const { 
-    notifications: realNotifications, 
-    unreadCount, 
-    isConnected, 
-    markAsRead, 
-    markAllAsRead, 
-    deleteNotification 
+  const {
+    notifications: realNotifications,
+    unreadCount,
+    isConnected,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification
   } = useNotifications();
 
   const profileRef = useRef(null);
   const notificationRef = useRef(null);
   const searchRef = useRef(null);
   const casesDropdownRef = useRef(null);
-  let hoverTimeout = null;
+  const clientsDropdownRef = useRef(null);
 
   // ============================================
   // ✅ Get notification icon based on type
@@ -92,18 +93,18 @@ const Header = ({
   // ============================================
   const formatTime = (date) => {
     if (!date) return 'Just now';
-    
+
     try {
       const now = new Date();
       const past = new Date(date);
-      
+
       // Check if date is valid
       if (isNaN(past.getTime())) {
         return 'Just now';
       }
-      
+
       const diff = Math.floor((now - past) / 1000);
-      
+
       if (diff < 60) return 'Just now';
       if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
       if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
@@ -175,20 +176,31 @@ const Header = ({
     role: 'Senior Attorney'
   };
 
-  // Navigation items - UNCHANGED
+  const isAssociate = ['associate', 'attorney'].includes((displayUser?.role || '').toLowerCase());
+
+  // Navigation items
   const navItems = [
     { id: 'dashboard', icon: FaHome, label: 'Dashboard' },
-    { 
-      id: 'cases-dropdown', 
-      icon: FaGavel, 
-      label: 'Cases', 
+    {
+      id: 'cases-dropdown',
+      icon: FaGavel,
+      label: 'Cases',
       count: stats?.total || 0,
       isDropdown: true
     },
-    { id: 'clients', icon: FaUsers, label: 'Clients' },
+    {
+      id: 'clients-dropdown',
+      icon: FaUsers,
+      label: 'Clients',
+      isClientsDropdown: true
+    },
     { id: 'calendar', icon: FaCalendarAlt, label: 'Calendar' },
     { id: 'reports', icon: FaChartBar, label: 'Reports' },
   ];
+
+  const visibleNavItems = isAssociate
+    ? navItems.filter((item) => item.id === 'cases-dropdown' || item.id === 'calendar')
+    : navItems;
 
   // ✅ Use real notifications from context
   const notifications = realNotifications.map(n => ({
@@ -218,7 +230,8 @@ const Header = ({
     console.log('🔘 Header nav clicked:', itemId);
     setIsProfileOpen(false);
     setIsCasesDropdownOpen(false);
-    
+    setIsClientsDropdownOpen(false);
+
     if (itemId === 'profile') {
       if (onNavigate) onNavigate('profile');
       return;
@@ -228,6 +241,11 @@ const Header = ({
       return;
     }
     if (onNavigate) onNavigate(itemId);
+  };
+
+  const handleClientsDropdownItemClick = (itemId) => {
+    if (onNavigate) onNavigate(itemId);
+    setIsClientsDropdownOpen(false);
   };
 
   // ✅ UPDATED: Handle Today's Schedule from dropdown
@@ -292,19 +310,6 @@ const Header = ({
     await deleteNotification(notificationId);
   };
 
-  const handleMouseEnter = () => {
-    clearTimeout(hoverTimeout);
-    setIsCasesDropdownOpen(true);
-    setIsHoveringCases(true);
-  };
-
-  const handleMouseLeave = () => {
-    hoverTimeout = setTimeout(() => {
-      setIsCasesDropdownOpen(false);
-      setIsHoveringCases(false);
-    }, 200);
-  };
-
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
@@ -319,12 +324,14 @@ const Header = ({
       if (casesDropdownRef.current && !casesDropdownRef.current.contains(event.target)) {
         setIsCasesDropdownOpen(false);
       }
+      if (clientsDropdownRef.current && !clientsDropdownRef.current.contains(event.target)) {
+        setIsClientsDropdownOpen(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      clearTimeout(hoverTimeout);
     };
   }, []);
 
@@ -337,13 +344,17 @@ const Header = ({
     }
   };
 
+  const isClientsActive = () => {
+    return activePage === 'clients' || activePage === 'associates';
+  };
+
   const isCaseActive = () => {
-    return activePage === 'cases' || 
-           activePage === 'reference-cases' || 
-           activePage === 'solved-cases' ||
-           activePage === 'active' ||
-           activePage === 'pending' ||
-           activePage === 'closed';
+    return activePage === 'cases' ||
+      activePage === 'reference-cases' ||
+      activePage === 'solved-cases' ||
+      activePage === 'active' ||
+      activePage === 'pending' ||
+      activePage === 'closed';
   };
 
   return (
@@ -356,14 +367,14 @@ const Header = ({
           <div className="flex items-center justify-between h-16">
             {/* Logo & Menu Toggle */}
             <div className="flex items-center gap-3 flex-shrink-0">
-              <button 
+              <button
                 onClick={onMenuClick}
                 className="lg:hidden p-2 text-[#BBE1FA]/60 hover:text-[#3282B8] hover:bg-[#3282B8]/10 rounded-xl transition-all duration-200"
               >
                 <FaBars className="text-lg" />
               </button>
 
-              <div className="flex items-center gap-3 group" onClick={() => handleNavClick('dashboard')}>
+              <div className="flex items-center gap-3 group" onClick={() => handleNavClick(isAssociate ? 'cases' : 'dashboard')}>
                 <div className="gradient-accent p-2 rounded-xl group-hover:scale-105 transition-all duration-300 cursor-pointer shadow-lg shadow-[#0F4C75]/25">
                   <GiScales className="text-white text-xl" />
                 </div>
@@ -376,33 +387,122 @@ const Header = ({
               </div>
             </div>
 
-            {/* Navigation - Desktop - UNCHANGED */}
+            {/* Navigation - Desktop */}
             <nav className="hidden lg:flex items-center gap-1 bg-[#3282B8]/10 rounded-xl p-1 border border-[#3282B8]/20">
-              {navItems.map((item) => {
-                if (item.isDropdown) {
+              {visibleNavItems.map((item) => {
+                if (item.isClientsDropdown) {
                   return (
-                    <div 
-                      key={item.id} 
-                      className="relative" 
-                      ref={casesDropdownRef}
-                      onMouseEnter={handleMouseEnter}
-                      onMouseLeave={handleMouseLeave}
+                    <div
+                      key={item.id}
+                      className="relative"
+                      ref={clientsDropdownRef}
                     >
                       <button
-                        className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${
-                          isCaseActive()
-                            ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/30' 
-                            : 'text-[#BBE1FA]/60 hover:text-white hover:bg-[#3282B8]/20'
-                        }`}
+                        onClick={() => {
+                          setIsClientsDropdownOpen((prev) => !prev);
+                          setIsCasesDropdownOpen(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${isClientsActive()
+                          ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/30'
+                          : 'text-[#BBE1FA]/60 hover:text-white hover:bg-[#3282B8]/20'
+                          }`}
+                      >
+                        <item.icon className="text-sm" />
+                        {item.label}
+                        <FaChevronDown
+                          className={`text-[10px] ml-0.5 transition-transform duration-200 ${isClientsDropdownOpen ? 'rotate-180' : ''
+                            }`}
+                        />
+                      </button>
+
+                      {isClientsDropdownOpen && (
+                        <div className="absolute left-0 mt-2 w-60 bg-[#1B262C] border border-[#3282B8]/30 rounded-xl shadow-2xl shadow-[#0F4C75]/20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                          <div className="px-4 py-3 border-b border-[#3282B8]/20 bg-[#1B262C]/80">
+                            <div className="flex items-center gap-2">
+                              <FaUsers className="text-[#3282B8] text-sm" />
+                              <span className="text-xs font-semibold text-white uppercase tracking-wider">
+                                Clients
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="py-1 bg-[#1B262C]">
+                            <button
+                              onClick={() => handleClientsDropdownItemClick('clients')}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'clients'
+                                ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                }`}
+                            >
+                              <div
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'clients'
+                                  ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                  : 'bg-[#3282B8]/10 group-hover:bg-[#3282B8]/20'
+                                  }`}
+                              >
+                                <FaUsers className="text-sm text-white" />
+                              </div>
+                              <div className="flex-1 text-left">
+                                <div className="text-sm font-medium text-white">Client</div>
+                                <div className="text-[10px] text-[#BBE1FA]/50">Manage clients and contacts</div>
+                              </div>
+                            </button>
+
+                            <div className="px-4 py-1">
+                              <div className="border-t border-[#3282B8]/20"></div>
+                            </div>
+
+                            <button
+                              onClick={() => handleClientsDropdownItemClick('associates')}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'associates'
+                                ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                }`}
+                            >
+                              <div
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'associates'
+                                  ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                  : 'bg-[#3282B8]/10 group-hover:bg-[#3282B8]/20'
+                                  }`}
+                              >
+                                <FaUserTie className="text-sm text-white" />
+                              </div>
+                              <div className="flex-1 text-left">
+                                <div className="text-sm font-medium text-white">Associate</div>
+                                <div className="text-[10px] text-[#BBE1FA]/50">Manage associates</div>
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                if (item.isDropdown) {
+                  return (
+                    <div
+                      key={item.id}
+                      className="relative"
+                      ref={casesDropdownRef}
+                    >
+                      <button
+                        onClick={() => {
+                          setIsCasesDropdownOpen((prev) => !prev);
+                          setIsClientsDropdownOpen(false);
+                        }}
+                        className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${isCaseActive()
+                          ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/30'
+                          : 'text-[#BBE1FA]/60 hover:text-white hover:bg-[#3282B8]/20'
+                          }`}
                       >
                         <item.icon className="text-sm" />
                         {item.label}
                         {item.count !== undefined && item.count > 0 && (
-                          <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] ${
-                            isCaseActive()
-                              ? 'bg-white/20 text-white' 
-                              : 'bg-[#3282B8]/30 text-[#BBE1FA]'
-                          }`}>
+                          <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] ${isCaseActive()
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#3282B8]/30 text-[#BBE1FA]'
+                            }`}>
                             {item.count}
                           </span>
                         )}
@@ -411,8 +511,8 @@ const Header = ({
 
                       {/* ✅ DROPDOWN - WITH TODAY'S SCHEDULE ADDED */}
                       {isCasesDropdownOpen && (
-                        <div 
-                          className="absolute left-0 mt-2 w-64 bg-[#1B262C] border border-[#3282B8]/30 rounded-xl shadow-2xl shadow-[#0F4C75]/20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+                        <div
+                          className="absolute left-0 mt-2 w-64 bg-[#1B262C] border border-[#3282B8]/30 rounded-xl shadow-2xl shadow-[#0F4C75]/20 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50"
                         >
                           {/* Header */}
                           <div className="px-4 py-3 border-b border-[#3282B8]/20 bg-[#1B262C]/80">
@@ -429,17 +529,15 @@ const Header = ({
                             {/* All Cases */}
                             <button
                               onClick={() => handleDropdownItemClick('cases')}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${
-                                activePage === 'cases'
-                                  ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
-                                  : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                              }`}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'cases'
+                                ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                }`}
                             >
-                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${
-                                activePage === 'cases'
-                                  ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
-                                  : 'bg-[#3282B8]/10 group-hover:bg-[#3282B8]/20'
-                              }`}>
+                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'cases'
+                                ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                : 'bg-[#3282B8]/10 group-hover:bg-[#3282B8]/20'
+                                }`}>
                                 <FaList className="text-sm text-white" />
                               </div>
                               <div className="flex-1 text-left">
@@ -457,17 +555,15 @@ const Header = ({
                             </div>
                             <button
                               onClick={() => handleDropdownItemClick('today-schedule')}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${
-                                activePage === 'today-schedule'
-                                  ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
-                                  : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                              }`}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'today-schedule'
+                                ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                }`}
                             >
-                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${
-                                activePage === 'today-schedule'
-                                  ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
-                                  : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
-                              }`}>
+                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'today-schedule'
+                                ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
+                                }`}>
                                 <FaCalendarDay className={`text-sm ${activePage === 'today-schedule' ? 'text-white' : 'text-[#3282B8]'}`} />
                               </div>
                               <div className="flex-1 text-left">
@@ -489,17 +585,15 @@ const Header = ({
                                 </div>
                                 <button
                                   onClick={() => handleDropdownItemClick('solved-cases')}
-                                  className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${
-                                    activePage === 'solved-cases'
-                                      ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
-                                      : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                                  }`}
+                                  className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'solved-cases'
+                                    ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                    : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                    }`}
                                 >
-                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${
-                                    activePage === 'solved-cases'
-                                      ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
-                                      : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
-                                  }`}>
+                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'solved-cases'
+                                    ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                    : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
+                                    }`}>
                                     <FaCheckDouble className={`text-sm ${activePage === 'solved-cases' ? 'text-white' : 'text-[#3282B8]'}`} />
                                   </div>
                                   <div className="flex-1 text-left">
@@ -519,17 +613,15 @@ const Header = ({
                             </div>
                             <button
                               onClick={() => handleDropdownItemClick('reference-cases')}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${
-                                activePage === 'reference-cases'
-                                  ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
-                                  : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                              }`}
+                              className={`w-full flex items-center gap-3 px-4 py-2.5 transition-all duration-200 group ${activePage === 'reference-cases'
+                                ? 'bg-[#3282B8]/20 text-white border-r-3 border-r-[#3282B8]'
+                                : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                                }`}
                             >
-                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${
-                                activePage === 'reference-cases'
-                                  ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
-                                  : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
-                              }`}>
+                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activePage === 'reference-cases'
+                                ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/25'
+                                : 'bg-[#3282B8]/20 group-hover:bg-[#3282B8]/30'
+                                }`}>
                                 <FaBook className={`text-sm ${activePage === 'reference-cases' ? 'text-white' : 'text-[#3282B8]'}`} />
                               </div>
                               <div className="flex-1 text-left">
@@ -561,20 +653,18 @@ const Header = ({
                   <button
                     key={item.id}
                     onClick={() => handleNavClick(item.id)}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${
-                      activePage === item.id 
-                        ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/30' 
-                        : 'text-[#BBE1FA]/60 hover:text-white hover:bg-[#3282B8]/20'
-                    }`}
+                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-200 ${activePage === item.id
+                      ? 'gradient-accent text-white shadow-lg shadow-[#0F4C75]/30'
+                      : 'text-[#BBE1FA]/60 hover:text-white hover:bg-[#3282B8]/20'
+                      }`}
                   >
                     <item.icon className="text-sm" />
                     {item.label}
                     {item.count !== undefined && item.count > 0 && (
-                      <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] ${
-                        activePage === item.id 
-                          ? 'bg-white/20 text-white' 
-                          : 'bg-[#3282B8]/30 text-[#BBE1FA]'
-                      }`}>
+                      <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] ${activePage === item.id
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#3282B8]/30 text-[#BBE1FA]'
+                        }`}>
                         {item.count}
                       </span>
                     )}
@@ -587,7 +677,7 @@ const Header = ({
             <div className="flex items-center gap-2">
               {/* Search */}
               <div className="relative" ref={searchRef}>
-                <button 
+                <button
                   onClick={() => setIsSearchOpen(!isSearchOpen)}
                   className="p-2 text-[#BBE1FA]/60 hover:text-[#3282B8] hover:bg-[#3282B8]/10 rounded-xl transition-all duration-200"
                 >
@@ -595,7 +685,7 @@ const Header = ({
                 </button>
 
                 {isSearchOpen && (
-                  <form 
+                  <form
                     onSubmit={handleSearch}
                     className="absolute right-0 mt-2 w-80 bg-white border border-[#3282B8] rounded-xl p-2 shadow-premium-lg"
                   >
@@ -621,10 +711,10 @@ const Header = ({
                   </form>
                 )}
               </div>
-              
+
               {/* ✅ Notifications - Real-time */}
               <div className="relative" ref={notificationRef}>
-                <button 
+                <button
                   onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
                   className="relative p-2 text-[#BBE1FA]/60 hover:text-[#3282B8] hover:bg-[#3282B8]/10 rounded-xl transition-all duration-200"
                 >
@@ -651,14 +741,14 @@ const Header = ({
                         </div>
                         <div className="flex items-center gap-2">
                           {unreadCount > 0 && (
-                            <button 
+                            <button
                               onClick={handleMarkAllRead}
                               className="text-xs text-[#3282B8] hover:text-[#BBE1FA] transition-colors font-medium"
                             >
                               Mark all read
                             </button>
                           )}
-                          <button 
+                          <button
                             onClick={() => setIsNotificationsOpen(false)}
                             className="text-[#BBE1FA]/50 hover:text-white transition-colors"
                           >
@@ -672,8 +762,8 @@ const Header = ({
                     <div className="flex-1 overflow-y-auto">
                       {notifications.length > 0 ? (
                         notifications.map((notif) => (
-                          <div 
-                            key={notif.id} 
+                          <div
+                            key={notif.id}
                             className={`p-4 hover:bg-[#3282B8]/10 transition-colors cursor-pointer border-b border-[#3282B8]/10 ${!notif.read ? 'bg-[#3282B8]/5 border-l-2 border-l-[#3282B8]' : ''}`}
                             onClick={() => {
                               if (!notif.read) {
@@ -715,7 +805,7 @@ const Header = ({
                     {/* Footer */}
                     {notifications.length > 0 && (
                       <div className="p-3 border-t border-[#3282B8]/20 bg-[#1B262C]/80 flex-shrink-0 text-center">
-                        <button 
+                        <button
                           onClick={() => setIsNotificationsOpen(false)}
                           className="text-xs text-[#3282B8] hover:text-[#BBE1FA] transition-colors font-medium"
                         >
@@ -729,7 +819,7 @@ const Header = ({
 
               {/* Profile Dropdown */}
               <div className="relative" ref={profileRef}>
-                <button 
+                <button
                   onClick={() => setIsProfileOpen(!isProfileOpen)}
                   className="flex items-center gap-2 px-2 py-1 hover:bg-[#3282B8]/10 rounded-xl transition-all duration-200"
                 >
@@ -756,15 +846,14 @@ const Header = ({
                         </div>
                       </div>
                     </div>
-                    
+
                     <div className="py-1 bg-[#1B262C]">
-                      <button 
+                      <button
                         onClick={() => handleNavClick('profile')}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 group ${
-                          activePage === 'profile'
-                            ? 'bg-[#3282B8]/20 text-white'
-                            : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                        }`}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 group ${activePage === 'profile'
+                          ? 'bg-[#3282B8]/20 text-white'
+                          : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                          }`}
                       >
                         <FaUserCircle className="text-[#3282B8] text-sm" />
                         Profile
@@ -772,13 +861,12 @@ const Header = ({
                           <span className="ml-auto w-1.5 h-1.5 bg-[#3282B8] rounded-full animate-pulse"></span>
                         )}
                       </button>
-                      <button 
+                      <button
                         onClick={() => handleNavClick('settings')}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 group ${
-                          activePage === 'settings'
-                            ? 'bg-[#3282B8]/20 text-white'
-                            : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
-                        }`}
+                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-all duration-200 group ${activePage === 'settings'
+                          ? 'bg-[#3282B8]/20 text-white'
+                          : 'text-[#BBE1FA]/70 hover:bg-[#3282B8]/10 hover:text-white'
+                          }`}
                       >
                         <FaCog className="text-[#3282B8] text-sm" />
                         Settings
@@ -787,9 +875,9 @@ const Header = ({
                         )}
                       </button>
                     </div>
-                    
+
                     <div className="border-t border-[#3282B8]/20 py-1 bg-[#1B262C]">
-                      <button 
+                      <button
                         onClick={handleLogoutClick}
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-[#EF4444] hover:bg-[#EF4444]/10 transition-colors group"
                       >

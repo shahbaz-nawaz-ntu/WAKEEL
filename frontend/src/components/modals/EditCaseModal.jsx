@@ -1,7 +1,7 @@
 // src/components/modals/EditCaseModal.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { 
+import {
   FaTimes, FaPaperclip, FaFileAlt, FaUpload, FaTrash, FaPlus,
   FaFilePdf, FaFileWord, FaFileExcel, FaFileImage, FaFile,
   FaEdit, FaEye, FaDownload, FaPrint, FaUser, FaBuilding, FaPhone, FaMapMarkerAlt,
@@ -20,7 +20,7 @@ const Combobox = ({ options, value, onChange, placeholder, label, required, clas
   useEffect(() => {
     if (searchTerm) {
       setFilteredOptions(
-        options.filter(opt => 
+        options.filter(opt =>
           opt.toLowerCase().includes(searchTerm.toLowerCase())
         )
       );
@@ -84,9 +84,8 @@ const Combobox = ({ options, value, onChange, placeholder, label, required, clas
               key={index}
               type="button"
               onClick={() => handleSelectOption(option)}
-              className={`w-full text-left px-4 py-2 text-sm hover:bg-[#3282B8]/10 transition-colors ${
-                value === option ? 'bg-[#3282B8]/10 text-[#0F4C75] font-medium' : 'text-gray-700'
-              }`}
+              className={`w-full text-left px-4 py-2 text-sm hover:bg-[#3282B8]/10 transition-colors ${value === option ? 'bg-[#3282B8]/10 text-[#0F4C75] font-medium' : 'text-gray-700'
+                }`}
             >
               {option}
             </button>
@@ -114,16 +113,16 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
     nameOfCourt: '',
     natureOfCase: '',
     nextDateOfHearing: '',
-    
+
     copyOfSummon: null,
     copyOfSummonName: '',
     copyOfPlaint: null,
     copyOfPlaintName: '',
     relevantDepartmentalRecord: null,
     relevantDepartmentalRecordName: '',
-    
+
     writtenStatements: [],
-    
+
     lawOfficer: {
       type: 'Department Representative',
       name: '',
@@ -132,7 +131,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
       officialNumber: '',
       cellNumber: '',
     },
-    
+
     alternateLawOfficer: {
       type: 'Department Representative',
       name: '',
@@ -149,7 +148,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
   const [statementTitle, setStatementTitle] = useState('');
   const [statementContent, setStatementContent] = useState('');
   const [statementFile, setStatementFile] = useState(null);
-  
+
   const statementFileInputRef = useRef(null);
 
   const generateId = () => {
@@ -171,7 +170,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
       console.log('📝 EditModal - Loading case data:', caseData);
       console.log('📝 Case ID:', caseData._id || caseData.id);
       console.log('📝 All keys:', Object.keys(caseData));
-      
+
       // Extract data from various possible locations
       const getNestedValue = (obj, ...keys) => {
         for (const key of keys) {
@@ -181,58 +180,58 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         }
         return '';
       };
-      
+
       // Get attachments
       const attachments = caseData.attachments || {};
       const documents = caseData.documents || {};
-      
+
       // ✅ Get title with multiple fallbacks
       const title = caseData.caseTitle || caseData.title || caseData.caseName || '';
-      
+
       // ✅ Get court name with multiple fallbacks
-      const courtName = caseData.nameOfCourt || 
-                       caseData.courtName || 
-                       caseData.courtDetails?.courtName || 
-                       caseData.courtDetails?.name || 
-                       '';
-      
+      const courtName = caseData.nameOfCourt ||
+        caseData.courtName ||
+        caseData.courtDetails?.courtName ||
+        caseData.courtDetails?.name ||
+        '';
+
       // ✅ Get nature of case with multiple fallbacks
-      const nature = caseData.natureOfCase || 
-                     caseData.caseNature?.trial || 
-                     caseData.caseNature?.type || 
-                     caseData.caseType || 
-                     '';
-      
+      const nature = caseData.natureOfCase ||
+        caseData.caseNature?.trial ||
+        caseData.caseNature?.type ||
+        caseData.caseType ||
+        '';
+
       // ✅ Get next hearing date with multiple fallbacks
-      const nextDate = caseData.nextDateOfHearing || 
-                       caseData.nextDate || 
-                       caseData.nexthearing || 
-                       caseData.courtDetails?.nextDate || 
-                       '';
-      
+      const nextDate = caseData.nextDateOfHearing ||
+        caseData.nextDate ||
+        caseData.nexthearing ||
+        caseData.courtDetails?.nextDate ||
+        '';
+
       // ✅ Get attachments with multiple fallbacks
-      const summonName = caseData.copyOfSummon || 
-                         attachments.copyOfSummon || 
-                         documents.copyOfSummon || 
-                         '';
-      
-      const plaintName = caseData.copyOfPlaint || 
-                        attachments.copyOfPlaint || 
-                        documents.copyOfPlaint || 
-                        '';
-      
-      const deptRecordName = caseData.relevantDepartmentalRecord || 
-                            attachments.relevantDepartmentalRecord || 
-                            documents.relevantDepartmentalRecord || 
-                            '';
-      
+      const summonName = caseData.copyOfSummon ||
+        attachments.copyOfSummon ||
+        documents.copyOfSummon ||
+        '';
+
+      const plaintName = caseData.copyOfPlaint ||
+        attachments.copyOfPlaint ||
+        documents.copyOfPlaint ||
+        '';
+
+      const deptRecordName = caseData.relevantDepartmentalRecord ||
+        attachments.relevantDepartmentalRecord ||
+        documents.relevantDepartmentalRecord ||
+        '';
+
       // ✅ Get law officer data with fallbacks
       const lawOfficer = caseData.lawOfficer || {};
       const alternateLawOfficer = caseData.alternateLawOfficer || {};
-      
+
       // ✅ Get written statements with fallback to empty array
       const writtenStatements = caseData.writtenStatements || [];
-      
+
       setFormData({
         // Basic info - with proper fallbacks
         division: caseData.division || '',
@@ -244,7 +243,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         nameOfCourt: courtName || '',
         natureOfCase: nature || '',
         nextDateOfHearing: nextDate || '',
-        
+
         // Attachments
         copyOfSummon: null,
         copyOfSummonName: summonName || '',
@@ -252,10 +251,10 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         copyOfPlaintName: plaintName || '',
         relevantDepartmentalRecord: null,
         relevantDepartmentalRecordName: deptRecordName || '',
-        
+
         // Written Statements
         writtenStatements: writtenStatements,
-        
+
         // Law Officer
         lawOfficer: {
           type: lawOfficer.type || 'Department Representative',
@@ -265,7 +264,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
           officialNumber: lawOfficer.officialNumber || '',
           cellNumber: lawOfficer.cellNumber || '',
         },
-        
+
         // Alternate Law Officer
         alternateLawOfficer: {
           type: alternateLawOfficer.type || 'Department Representative',
@@ -319,25 +318,25 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         departmental: 'Relevant Departmental Record',
         other: file.name
       };
-      
+
       const nameKey = {
         summon: 'copyOfSummonName',
         plaint: 'copyOfPlaintName',
         departmental: 'relevantDepartmentalRecordName'
       };
-      
+
       const fileKey = {
         summon: 'copyOfSummon',
         plaint: 'copyOfPlaint',
         departmental: 'relevantDepartmentalRecord'
       };
-      
+
       setFormData(prev => ({
         ...prev,
         [fileKey[type]]: file,
         [nameKey[type]]: file.name
       }));
-      
+
       toast.success(`${fileNames[type] || file.name} uploaded!`);
     }
     e.target.value = '';
@@ -372,13 +371,13 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
           fileSize: file.size,
           createdAt: new Date().toISOString(),
         };
-        
+
         setFormData(prev => ({
           ...prev,
           writtenStatements: [...prev.writtenStatements, statementData]
         }));
       });
-      
+
       toast.success(`${files.length} statement file(s) uploaded!`);
     }
     e.target.value = '';
@@ -408,7 +407,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
     if (editingStatementId) {
       setFormData(prev => ({
         ...prev,
-        writtenStatements: prev.writtenStatements.map(s => 
+        writtenStatements: prev.writtenStatements.map(s =>
           s.id === editingStatementId ? statementData : s
         )
       }));
@@ -505,7 +504,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         Words: ${statement.content.trim().split(/\s+/).filter(w => w).length}
         Characters: ${statement.content.length}
       `;
-      
+
       const blob = new Blob([content], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -573,32 +572,32 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
+
     try {
       // ✅ IMPORTANT: Get the case ID from the existing case data
       const caseId = caseData._id || caseData.id;
-      
+
       if (!caseId) {
         toast.error('Case ID not found. Cannot update.');
         setLoading(false);
         return;
       }
-      
+
       console.log(`📤 Updating existing case: ${caseId}`);
       console.log('📤 Case data:', caseData);
-      
+
       // ✅ Check if there are any new files
-      const hasNewFiles = formData.copyOfSummon || 
-                          formData.copyOfPlaint || 
-                          formData.relevantDepartmentalRecord ||
-                          formData.writtenStatements.some(s => s.file);
+      const hasNewFiles = formData.copyOfSummon ||
+        formData.copyOfPlaint ||
+        formData.relevantDepartmentalRecord ||
+        formData.writtenStatements.some(s => s.file);
 
       let updateData;
-      
+
       if (hasNewFiles) {
         // ✅ Use FormData for file uploads
         const formDataToSend = new FormData();
-        
+
         // Add all text fields
         formDataToSend.append('division', formData.division);
         formDataToSend.append('district', formData.district);
@@ -611,11 +610,11 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         formDataToSend.append('natureOfCase', formData.natureOfCase);
         formDataToSend.append('nextDateOfHearing', formData.nextDateOfHearing);
         formDataToSend.append('status', 'active');
-        
+
         // Add law officer data
         formDataToSend.append('lawOfficer', JSON.stringify(formData.lawOfficer));
         formDataToSend.append('alternateLawOfficer', JSON.stringify(formData.alternateLawOfficer));
-        
+
         // Add written statements
         const statementsData = formData.writtenStatements.map(s => ({
           title: s.title,
@@ -625,12 +624,12 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
           createdAt: s.createdAt,
         }));
         formDataToSend.append('writtenStatements', JSON.stringify(statementsData));
-        
+
         // Add attachment names
         formDataToSend.append('copyOfSummon', formData.copyOfSummonName || '');
         formDataToSend.append('copyOfPlaint', formData.copyOfPlaintName || '');
         formDataToSend.append('relevantDepartmentalRecord', formData.relevantDepartmentalRecordName || '');
-        
+
         // Add files if they exist
         if (formData.copyOfSummon) {
           formDataToSend.append('summonFile', formData.copyOfSummon);
@@ -641,14 +640,14 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
         if (formData.relevantDepartmentalRecord) {
           formDataToSend.append('departmentalFile', formData.relevantDepartmentalRecord);
         }
-        
+
         // Add written statement files
         formData.writtenStatements.forEach((s, index) => {
           if (s.file) {
             formDataToSend.append(`statementFile_${index}`, s.file);
           }
         });
-        
+
         updateData = formDataToSend;
         console.log('📤 Sending FormData with files');
       } else {
@@ -708,17 +707,17 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
       }
 
       console.log('📤 Update data:', updateData);
-      
+
       // ✅ Call onUpdate with the existing case ID
       const result = await onUpdate(caseId, updateData);
       console.log('📥 Update result:', result);
-      
+
       if (result && result.success) {
         toast.success('Case updated successfully!');
-        
+
         // Close edit modal
         onClose();
-        
+
         // Refresh data after update
         if (onRefresh && typeof onRefresh === 'function') {
           console.log('🔄 Refreshing data after update...');
@@ -850,7 +849,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
     <div className="fixed inset-0 z-50 bg-gray-50/80 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4">
       <div className="w-full max-w-3xl">
         <div className="bg-white rounded-2xl shadow-xl border border-gray-200/80 overflow-hidden">
-          
+
           {/* Header */}
           <div className="bg-white border-b border-gray-200 px-6 py-4">
             <div className="flex items-center justify-between">
@@ -871,7 +870,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
           {/* Form Content */}
           <div className="px-6 py-6 max-h-[calc(100vh-180px)] overflow-y-auto">
             <form id="editCaseForm" onSubmit={handleSubmit} className="space-y-4">
-              
+
               {/* ===== DIVISION & DISTRICT ===== */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1065,7 +1064,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Written Statement
                 </label>
-                
+
                 {!showStatementEditor && (
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -1126,7 +1125,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                         </button>
                       </div>
                     </div>
-                    
+
                     <div className="bg-white px-4 pt-3 pb-2">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Statement Title
@@ -1139,7 +1138,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                         placeholder=""
                       />
                     </div>
-                    
+
                     <div className="bg-white px-4 pb-3">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Statement Content
@@ -1181,7 +1180,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                         )}
                       </div>
                     </div>
-                    
+
                     <div className="bg-gray-50 px-4 py-2 border-t border-gray-200 text-xs text-gray-400 flex items-center justify-between">
                       {statementContent ? (
                         <>
@@ -1283,7 +1282,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                   <FaUser className="text-sm" />
                   Law officer / Departmental Representative
                 </h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Type *</label>
@@ -1362,7 +1361,7 @@ const EditCaseModal = ({ isOpen, case: caseData, onClose, onUpdate, onRefresh })
                   <FaUser className="text-sm" />
                   Alternate Law officer / Departmental Representative
                 </h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Type *</label>

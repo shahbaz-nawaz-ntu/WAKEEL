@@ -1,6 +1,6 @@
 // src/components/layout/Footer.jsx
 import React, { useState, useEffect } from 'react';
-import { 
+import {
   FaTwitter, FaLinkedin, FaGithub, FaHeart, FaArrowUp,
   FaFacebook, FaInstagram, FaYoutube,
   FaHome, FaGavel, FaUsers, FaCalendarAlt, FaChartBar,
@@ -100,7 +100,7 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
   // Newsletter subscription - FIXED
   const handleSubscribe = async (e) => {
     e.preventDefault();
-    
+
     if (!email || email.trim() === '') {
       showNotification('Please enter your email address', 'error');
       return;
@@ -117,7 +117,7 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
     try {
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1500));
-      
+
       // Actual API call example (commented)
       // const response = await fetch('/api/subscribe', {
       //   method: 'POST',
@@ -125,15 +125,15 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
       //   body: JSON.stringify({ email })
       // });
       // if (!response.ok) throw new Error('Subscription failed');
-      
+
       setIsSubscribed(true);
       showNotification('🎉 Successfully subscribed to our newsletter!', 'success');
       setEmail('');
-      
+
       setTimeout(() => {
         setIsSubscribed(false);
       }, 3000);
-      
+
     } catch (error) {
       console.error('Subscription error:', error);
       showNotification('Failed to subscribe. Please try again.', 'error');
@@ -182,11 +182,10 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
     <footer className="bg-gradient-to-b from-white to-[#F8FAFC] border-t border-[#BBE1FA] mt-8 relative">
       {/* Notification Toast */}
       {notification.show && (
-        <div className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-500 animate-slide-in max-w-md ${
-          notification.type === 'success' ? 'bg-green-500 text-white' :
+        <div className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-500 animate-slide-in max-w-md ${notification.type === 'success' ? 'bg-green-500 text-white' :
           notification.type === 'error' ? 'bg-red-500 text-white' :
-          'bg-[#3282B8] text-white'
-        }`}>
+            'bg-[#3282B8] text-white'
+          }`}>
           {notification.message}
         </div>
       )}
@@ -194,10 +193,10 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Main Footer Grid - 5 Columns */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
-          
+
           {/* Brand Column */}
           <div className="lg:col-span-1">
-            <div 
+            <div
               className="flex items-center gap-3 mb-3 cursor-pointer"
               onClick={() => handleNavigation('dashboard')}
             >
@@ -216,7 +215,7 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
             <p className="text-sm text-[#6B7280] leading-relaxed mb-4">
               Empowering legal professionals with cutting-edge case management solutions.
             </p>
-            
+
             {/* Newsletter Signup */}
             <div className="hidden lg:block">
               <p className="text-xs font-medium text-[#1B262C] mb-2">
@@ -261,13 +260,11 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
                 <li key={index}>
                   <button
                     onClick={() => handleNavigation(link.path)}
-                    className={`text-sm transition-all duration-200 flex items-center gap-2 hover:text-[#3282B8] hover:translate-x-1 group w-full text-left ${
-                      activePage === link.path ? 'text-[#3282B8] font-medium' : 'text-[#6B7280]'
-                    }`}
+                    className={`text-sm transition-all duration-200 flex items-center gap-2 hover:text-[#3282B8] hover:translate-x-1 group w-full text-left ${activePage === link.path ? 'text-[#3282B8] font-medium' : 'text-[#6B7280]'
+                      }`}
                   >
-                    <link.icon className={`text-xs transition-all duration-200 ${
-                      activePage === link.path ? 'text-[#3282B8]' : 'opacity-60 group-hover:opacity-100'
-                    }`} />
+                    <link.icon className={`text-xs transition-all duration-200 ${activePage === link.path ? 'text-[#3282B8]' : 'opacity-60 group-hover:opacity-100'
+                      }`} />
                     {link.label}
                   </button>
                 </li>
@@ -369,21 +366,21 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
               </span>
             </div>
             <div className="flex items-center gap-3 text-[10px] text-[#9CA3AF] flex-wrap justify-center">
-              <button 
+              <button
                 onClick={() => handleLegalClick('Privacy Policy', 'privacy')}
                 className="hover:text-[#3282B8] transition-colors"
               >
                 Privacy Policy
               </button>
               <span>•</span>
-              <button 
+              <button
                 onClick={() => handleLegalClick('Terms of Service', 'terms')}
                 className="hover:text-[#3282B8] transition-colors"
               >
                 Terms
               </button>
               <span>•</span>
-              <button 
+              <button
                 onClick={() => handleLegalClick('Cookie Policy', 'cookies')}
                 className="hover:text-[#3282B8] transition-colors"
               >
@@ -397,9 +394,8 @@ const Footer = ({ stats = {}, onNavigate, activePage }) => {
           {/* Back to Top - Working */}
           <button
             onClick={scrollToTop}
-            className={`p-2 gradient-accent text-white rounded-full transition-all duration-200 hover:scale-110 hover:shadow-lg hover:shadow-[#0F4C75]/30 ${
-              showBackToTop ? 'opacity-100' : 'opacity-40 hover:opacity-80'
-            }`}
+            className={`p-2 gradient-accent text-white rounded-full transition-all duration-200 hover:scale-110 hover:shadow-lg hover:shadow-[#0F4C75]/30 ${showBackToTop ? 'opacity-100' : 'opacity-40 hover:opacity-80'
+              }`}
             title="Back to top"
             aria-label="Scroll to top"
           >
